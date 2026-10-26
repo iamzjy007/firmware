@@ -1,0 +1,45 @@
+menu "Firmware application mode"
+
+    choice APP_FIRMWARE_MODE
+        prompt "What to run after boot"
+        default APP_MODE_BUTTON_SCAN
+        help
+            点亮测试与按键扫描各自有独立入口，避免两个 app_main 冲突。
+
+        config APP_MODE_BUTTON_SCAN
+            bool "IO19 ADC 3-button scan + serial log"
+        config APP_MODE_EPD_BRINGUP
+            bool "ED103TC2 e-paper bring-up stages"
+    endchoice
+
+endmenu
+
+menu "EPD bring-up test (main)"
+    depends on APP_MODE_EPD_BRINGUP
+
+    config APP_VCOM_MV
+        int "Target VCOM (mV, positive value for -x.xx V)"
+        range 500 3000
+        default 1230
+        help
+            ED103TC2 排线标签 -1.23V -> 1230。
+            卖家板默认无软件 VCOM，此值只用于串口提示；打开 TPS I2C 后才会真正写入。
+
+    config APP_STAGE_DELAY_MS
+        int "Pause between test stages (ms)"
+        range 0 60000
+        default 3000
+
+    config APP_LOOP_FOREVER
+        bool "Repeat the whole test sequence forever"
+        default y
+        help
+            关闭后跑完一轮就 epd_deinit() 并进入深睡，用于测休眠功耗。
+
+    config APP_SKIP_PARTIAL_TEST
+        bool "Skip MODE_DU partial-update stage"
+        default n
+        help
+            借用波形时局刷（DU）可能效果差，先屏蔽掉方便观察整刷是否正常。
+
+endmenu

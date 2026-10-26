@@ -1,0 +1,18 @@
+menu "System status bar (sys_status)"
+
+    config SYS_STATUS_BATTERY_ENABLE
+        bool "Enable battery ADC for status bar"
+        default y
+        help
+            书单状态栏右侧显示电量。若板子没有电池分压采样，可关掉，界面显示 --%。
+
+    config SYS_STATUS_BATTERY_GPIO
+        int "Battery ADC GPIO"
+        depends on SYS_STATUS_BATTERY_ENABLE
+        range 1 10
+        default 3
+        help
+            默认 GPIO3（ADC1）。按键在 GPIO19（ADC2），互不冲突。
+            若实际分压接在其他 ADC1 脚，在此修改。
+
+endmenu

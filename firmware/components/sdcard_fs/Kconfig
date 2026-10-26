@@ -1,0 +1,42 @@
+menu "Seller board SD card (SPI)"
+
+    config SDCARD_MOUNT_POINT
+        string "VFS mount point"
+        default "/fs"
+
+    config SDCARD_PIN_MISO
+        int "MISO / DAT0 GPIO"
+        range 0 48
+        default 1
+
+    config SDCARD_PIN_MOSI
+        int "MOSI / CMD GPIO"
+        range 0 48
+        default 38
+
+    config SDCARD_PIN_CLK
+        int "CLK GPIO"
+        range 0 48
+        default 2
+
+    config SDCARD_PIN_CS
+        int "CS GPIO"
+        range 0 48
+        default 0
+        help
+            卖家丝印 CS=GPIO0。GPIO0 是启动脚，CS 需上拉为高才能正常启动。
+
+    config SDCARD_MAX_FREQ_KHZ
+        int "SPI clock (kHz)"
+        range 400 20000
+        default 10000
+        help
+            失败时可降到 4000 或 400 再试。
+
+    config SDCARD_FORMAT_IF_MOUNT_FAILED
+        bool "Format card if mount fails (DANGEROUS)"
+        default n
+        help
+            不要打开，除非你确认可以清空卡。
+
+endmenu

@@ -1,0 +1,46 @@
+menu "ED103TC2 10.3-inch display (display_ed103tc2)"
+
+    choice ED103TC2_WAVEFORM
+        prompt "Waveform used for ED103TC2"
+        default ED103TC2_WAVEFORM_ED097TC2
+        help
+            官方 epdiy 没有 ED103TC2 的专用波形，先借用别的屏做点亮测试：
+              - ED097TC2：卖家暗示的波形；官方 ED103MC2（同为 10.3" 1872x1404）也用它
+              - ED047TC2：官方 ED078KC1（同分辨率、同 16bit 总线）用它
+              - ED133UT2：13.3" 屏波形，作备选
+            拿到卖家的 .wbf 文件后，用 inkwave + epdiy/scripts/waveform_hdrgen.py
+            生成 waveforms/epdiy_ED103TC2.h 并选择 CUSTOM。
+
+        config ED103TC2_WAVEFORM_ED097TC2
+            bool "epdiy_ED097TC2 (seller hint / same as ED103MC2)"
+        config ED103TC2_WAVEFORM_ED047TC2
+            bool "epdiy_ED047TC2 (same as ED078KC1, 1872x1404 16bit)"
+        config ED103TC2_WAVEFORM_ED133UT2
+            bool "epdiy_ED133UT2"
+        config ED103TC2_WAVEFORM_CUSTOM
+            bool "Custom: waveforms/epdiy_ED103TC2.h (generated from vendor .wbf)"
+    endchoice
+
+    config ED103TC2_BUS_SPEED_MHZ
+        int "Pixel bus speed (MHz)"
+        range 5 25
+        default 11
+        help
+            官方 ED103MC2 / ED078KC1（同分辨率 16bit）使用 11 MHz。
+            出现 EPD_DRAW_EMPTY_LINE_QUEUE(0x400) 错误或竖条纹时请调低。
+
+    config ED103TC2_MIRRORED
+        bool "Horizontally mirrored panel"
+        default n
+        help
+            如果点亮后文字左右镜像，打开此项（等价于 DISPLAY_TYPE_HORIZONTAL_MIRRORED）。
+            官方 ED103MC2 是镜像的，ED103TC2 待实测。
+
+    config ED103TC2_UPSEQ_MC2
+        bool "Use Carta 1300 (MC2) power-up sequence"
+        default n
+        help
+            仅在 TPS65185 I2C 可用时才有意义（写 UPSEQ 寄存器）。
+            ED103TC2 是 Carta 1200，默认关闭；ED103MC2 才需要。
+
+endmenu

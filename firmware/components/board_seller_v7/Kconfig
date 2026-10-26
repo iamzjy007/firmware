@@ -1,0 +1,55 @@
+menu "Seller epdiy V7 board (board_seller_v7)"
+
+    config BOARD_SELLER_V7_PWR_EN_GPIO
+        int "EPD high-voltage power enable GPIO"
+        range 0 48
+        default 46
+        help
+            卖家示例用 digitalWrite(46, 1) 打开屏幕高压电源。
+            如果实测发现 46 不是使能脚，在这里改。
+
+    config BOARD_SELLER_V7_POWER_SETTLE_MS
+        int "Delay after power enable before first frame (ms)"
+        range 0 1000
+        default 50
+        help
+            高压上电后等待 TPS65185 各路电压建立的时间。
+            若刷屏第一帧发灰/有条纹，可以加大到 100~200。
+
+    config BOARD_SELLER_V7_CKV_HIGH_TIME
+        int "CKV high time (unit: 0.1us)"
+        range 10 200
+        default 60
+        help
+            与官方 epd_board_v7 一致的默认值。一般不用改。
+
+    config BOARD_SELLER_V7_FIXED_TEMPERATURE
+        int "Fallback panel temperature (degC) when no sensor is reachable"
+        range -20 60
+        default 22
+        help
+            卖家板没有把 TPS65185 的温度读出来，这里给波形查表用的固定温度。
+            冬天低温环境残影严重时可临时调低。
+
+    config BOARD_SELLER_V7_USE_TPS_I2C
+        bool "Try to talk to TPS65185 over I2C (software VCOM + thermistor)"
+        default n
+        help
+            卖家示例把 I2C/TPS65185 相关代码全部注释掉了，说明 VCOM 大概率靠板上电位器。
+            打开此项后固件会在上电时探测 I2C 地址 0x68：
+              - 探测成功：用 epd_set_vcom() 的值写 VCOM，并读取 NTC 温度；
+              - 探测失败：打印警告并退回到 GPIO 直控 + 固定温度模式，不会卡死。
+
+    config BOARD_SELLER_V7_I2C_SDA
+        int "I2C SDA GPIO"
+        depends on BOARD_SELLER_V7_USE_TPS_I2C
+        range 0 48
+        default 39
+
+    config BOARD_SELLER_V7_I2C_SCL
+        int "I2C SCL GPIO"
+        depends on BOARD_SELLER_V7_USE_TPS_I2C
+        range 0 48
+        default 40
+
+endmenu

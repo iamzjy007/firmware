@@ -1,0 +1,25 @@
+{
+    "name" : "epdiy-blufi-uniapp",
+    "appid" : "__UNI__61B12DA",
+    "description" : "EPDIY 墨水屏阅读器 BluFi 蓝牙配网（兼容安信可/乐鑫协议）",
+    "versionName" : "1.0.0",
+    "versionCode" : "100",
+    "transformPx" : false,
+    "mp-weixin" : {
+        "appid" : "wx255d036afd557e4c",
+        "setting" : {
+            "urlCheck" : false,
+            "es6" : true,
+            "minified" : true
+        },
+        "usingComponents" : true,
+        "permission" : {
+            "scope.userLocation" : {
+                "desc" : "用于辅助蓝牙配网"
+            }
+        },
+        "requiredPrivateInfos" : [],
+        "lazyCodeLoading" : "requiredComponents"
+    },
+    "vueVersion" : "2"
+}

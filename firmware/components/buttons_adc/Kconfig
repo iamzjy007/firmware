@@ -1,0 +1,59 @@
+menu "Seller board ADC buttons (IO19)"
+
+    config BUTTONS_ADC_GPIO
+        int "ADC GPIO for resistor-ladder buttons"
+        range 1 20
+        default 19
+        help
+            卖家说明：3 个 ADC 按键在 IO19（电阻分压共用一根脚）。
+
+    config BUTTONS_ADC_SAMPLE_MS
+        int "Polling interval (ms)"
+        range 5 200
+        default 20
+
+    config BUTTONS_ADC_DEBOUNCE_MS
+        int "Debounce time (ms)"
+        range 10 500
+        default 40
+
+    config BUTTONS_ADC_LONG_PRESS_MS
+        int "Long-press threshold (ms)"
+        range 300 3000
+        default 700
+        help
+            按住超过此时长触发 on_long_press；短于此值松开则触发短按 on_press。
+
+    config BUTTONS_ADC_IDLE_MIN
+        int "Idle (released) raw ADC lower bound"
+        range 0 4095
+        default 3200
+        help
+            实测：键1=2629 键2=1883 键3=917，松手约 4095。
+            低于此值一律视为有键按下。
+
+    config BUTTONS_ADC_BTN1_MAX
+        int "UP max raw (physical key3 ~917)"
+        range 0 4095
+        default 1400
+        help
+            键3 实测 917；分界取键3/键2 中点约 1400。
+
+    config BUTTONS_ADC_BTN2_MAX
+        int "DOWN max raw (physical key2 ~1883)"
+        range 0 4095
+        default 2256
+        help
+            键2 实测 1883；分界取键2/键1 中点约 2256。更高且 < idle → SELECT（键1~2629）。
+
+    config BUTTONS_ADC_LOG_RAW
+        bool "Log raw ADC when it changes significantly"
+        default y
+
+    config BUTTONS_ADC_RAW_LOG_DELTA
+        int "Raw change threshold for logging"
+        depends on BUTTONS_ADC_LOG_RAW
+        range 1 500
+        default 40
+
+endmenu
