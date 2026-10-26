@@ -48,6 +48,8 @@ export default {
     }
   },
   onLoad() {
+    this._scanEpoch = 0
+    this._active = false
     try {
       const auto = uni.getStorageSync(STORAGE_AUTO)
       if (auto === '' || auto === undefined || auto === null) {
@@ -59,12 +61,20 @@ export default {
     } catch (e) {}
   },
   onShow() {
+    this._active = true
     this.connecting = false
     if (!this.searching) {
       this.openBluetoothAdapter()
     }
   },
+  onHide() {
+    this._active = false
+    this.stopBluetoothDevicesDiscovery()
+  },
   onUnload() {
+    this._active = false
+    if (this._deviceFound && uni.offBluetoothDeviceFound) uni.offBluetoothDeviceFound(this._deviceFound)
+    this._deviceFound = null
     this.closeBluetoothAdapter()
   },
   methods: {
@@ -95,7 +105,8 @@ export default {
       /* 只展示 EPDIY BluFi 命名设备，避免杂设备干扰无感连接 */
       let result = (devices || []).filter(d => this.isEpdiyDevice(d))
       result.sort((a, b) => (b.RSSI || -999) - (a.RSSI || -999))
-      this.devices = devices
+      result = result.slice(0, 64)
+      this.devices = result
       this.filteredDevices = result
       this.tryAutoConnect(result)
     },
@@ -112,9 +123,10 @@ export default {
       if (!target) return
       /* 给扫描一点时间稳定 RSSI；若已记住设备则更快连 */
       const delay = this.isPrefer(target) ? 400 : 1200
-      if (this._autoTimer) clearTimeout(this._autoTimer)
+      if (this._autoTimer) return
       this._autoTimer = setTimeout(() => {
-        if (!this.autoConnect || this.connecting) return
+        this._autoTimer = null
+        if (!this._active || !this.searching || !this.autoConnect || this.connecting) return
         const fresh = this.filteredDevices
         let pick = null
         if (this.lastName) {
@@ -133,13 +145,35 @@ export default {
         this.openBluetoothAdapter()
       }
     },
+    scanDeadline(epoch) {
+      if (this._scanDeadline) clearTimeout(this._scanDeadline)
+      this._scanDeadline = setTimeout(() => {
+        if (!this._active || epoch !== this._scanEpoch) return
+        this.stopBluetoothDevicesDiscovery()
+        this.status = '搜索超时，请重试'
+      }, 8000)
+    },
+    clearScanDeadline() {
+      if (this._scanDeadline) clearTimeout(this._scanDeadline)
+      this._scanDeadline = null
+    },
     openBluetoothAdapter() {
+      if (!this._active || this._openingAdapter) return
+      this._openingAdapter = true
+      const epoch = this._scanEpoch
+      this.scanDeadline(epoch)
       this.status = '打开蓝牙…'
       uni.openBluetoothAdapter({
         success: () => {
+          if (!this._active || epoch !== this._scanEpoch) return
+          this._openingAdapter = false
+          this.clearScanDeadline()
           this.startBluetoothDevicesDiscovery()
         },
         fail: (res) => {
+          if (!this._active || epoch !== this._scanEpoch) return
+          this._openingAdapter = false
+          this.clearScanDeadline()
           const msg = (res && res.errMsg) || '蓝牙初始化失败'
           if (res && res.errCode === 10001) {
             uni.showModal({ title: '提示', content: '请检查手机蓝牙是否打开', showCancel: false })
@@ -152,11 +186,20 @@ export default {
       })
     },
     startBluetoothDevicesDiscovery() {
+      if (!this._active) return
+      const epoch = this._scanEpoch
+      this.onBluetoothDeviceFound()
       if (this._discoveryStarted) return
       this._discoveryStarted = true
+      this.scanDeadline(epoch)
       uni.startBluetoothDevicesDiscovery({
         allowDuplicatesKey: true,
         success: () => {
+          if (!this._active || epoch !== this._scanEpoch) {
+            if (!this._active) uni.stopBluetoothDevicesDiscovery()
+            return
+          }
+          this.clearScanDeadline()
           this.searching = true
           this.status = this.autoConnect
             ? '无感搜索中，发现 BLUFI_+MAC 将自动连接…'
@@ -164,12 +207,17 @@ export default {
           this.onBluetoothDeviceFound()
         },
         fail: (res) => {
+          if (!this._active || epoch !== this._scanEpoch) return
+          this.clearScanDeadline()
           this._discoveryStarted = false
           this.status = '搜索失败: ' + ((res && res.errMsg) || '')
         }
       })
     },
     stopBluetoothDevicesDiscovery() {
+      this._scanEpoch++
+      this.clearScanDeadline()
+      this._openingAdapter = false
       if (this._autoTimer) {
         clearTimeout(this._autoTimer)
         this._autoTimer = null
@@ -180,16 +228,19 @@ export default {
       this.status = '已停止搜索'
     },
     onBluetoothDeviceFound() {
-      uni.onBluetoothDeviceFound((res) => {
+      if (this._deviceFound) return
+      this._deviceFound = (res) => {
+        if (!this._active || !this.searching || this.connecting) return
         ;(res.devices || []).forEach(device => {
-          if (!device.name && !device.localName) return
+          if (!this.isEpdiyDevice(device)) return
           const found = this.devices.slice()
           const idx = found.findIndex(d => d.deviceId === device.deviceId)
           if (idx === -1) found.push(device)
           else found[idx] = Object.assign({}, found[idx], device)
           this.filterDevices(found)
         })
-      })
+      }
+      uni.onBluetoothDeviceFound(this._deviceFound)
     },
     goDevice(item, fromAuto) {
       if (this.connecting) return
@@ -203,15 +254,15 @@ export default {
       this.stopBluetoothDevicesDiscovery()
       uni.navigateTo({
         url: '/pages/device/device?deviceId=' + item.deviceId + '&name=' + encodeURIComponent(name) + '&auto=1',
-        complete: () => {
-          /* 返回列表后允许再次自动连 */
-          setTimeout(() => {
-            this.connecting = false
-          }, 800)
+        fail: () => {
+          this.connecting = false
+          if (this._active) this.openBluetoothAdapter()
         }
       })
     },
     closeBluetoothAdapter() {
+      this._scanEpoch++
+      this.clearScanDeadline()
       if (this._autoTimer) {
         clearTimeout(this._autoTimer)
         this._autoTimer = null

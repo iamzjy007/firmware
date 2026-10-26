@@ -10,6 +10,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/event_groups.h"
+#include "freertos/semphr.h"
 #include "esp_system.h"
 #include "esp_wifi.h"
 #include "esp_event.h"
@@ -54,8 +55,20 @@ struct blufi_security {
     uint8_t  iv[16];
     mbedtls_dhm_context dhm;
     mbedtls_aes_context aes;
+    bool key_ready;
 };
 static struct blufi_security *blufi_sec;
+/* Initialized by the radio owner before enabling SDK callbacks; never deleted. */
+static StaticSemaphore_t s_security_mutex_storage;
+static SemaphoreHandle_t s_security_mutex;
+static uint8_t s_public_reply[DH_SELF_PUB_KEY_LEN];
+
+void blufi_security_prepare(void) {
+    if (!s_security_mutex) {
+        s_security_mutex = xSemaphoreCreateMutexStatic(&s_security_mutex_storage);
+    }
+}
+
 
 static int myrand( void *rng_state, unsigned char *output, size_t len )
 {
@@ -65,7 +78,7 @@ static int myrand( void *rng_state, unsigned char *output, size_t len )
 
 extern void btc_blufi_report_error(esp_blufi_error_state_t state);
 
-void blufi_dh_negotiate_data_handler(uint8_t *data, int len, uint8_t **output_data, int *output_len, bool *need_free)
+static void negotiate_locked(uint8_t *data, int len, uint8_t **output_data, int *output_len, bool *need_free)
 {
     if (data == NULL || len < 3) {
         BLUFI_ERROR("BLUFI Invalid data format");
@@ -84,6 +97,7 @@ void blufi_dh_negotiate_data_handler(uint8_t *data, int len, uint8_t **output_da
 
     switch (type) {
     case SEC_TYPE_DH_PARAM_LEN:
+        blufi_sec->key_ready = false;
         blufi_sec->dh_param_len = ((data[1]<<8)|data[2]);
         // Security fix: Limit DH param length to prevent DoS via large memory allocation
         if (blufi_sec->dh_param_len == 0 || blufi_sec->dh_param_len > DH_PARAM_LEN_MAX) {
@@ -162,10 +176,16 @@ void blufi_dh_negotiate_data_handler(uint8_t *data, int len, uint8_t **output_da
             return;
         }
 
-        mbedtls_aes_setkey_enc(&blufi_sec->aes, blufi_sec->psk, PSK_LEN * 8);
+        ret = mbedtls_aes_setkey_enc(&blufi_sec->aes, blufi_sec->psk, PSK_LEN * 8);
+        if (ret) {
+            btc_blufi_report_error(ESP_BLUFI_DH_PARAM_ERROR);
+            return;
+        }
+        blufi_sec->key_ready = true;
 
         /* alloc output data */
-        *output_data = &blufi_sec->self_public_key[0];
+        memcpy(s_public_reply, blufi_sec->self_public_key, dhm_len);
+        *output_data = s_public_reply;
         *output_len = dhm_len;
         *need_free = false;
 
@@ -180,13 +200,13 @@ void blufi_dh_negotiate_data_handler(uint8_t *data, int len, uint8_t **output_da
     }
 }
 
-int blufi_aes_encrypt(uint8_t iv8, uint8_t *crypt_data, int crypt_len)
+static int encrypt_locked(uint8_t iv8, uint8_t *crypt_data, int crypt_len)
 {
     int ret;
     size_t iv_offset = 0;
     uint8_t iv0[16];
 
-    if (!blufi_sec) {
+    if (!blufi_sec || !blufi_sec->key_ready) {
         return -1;
     }
 
@@ -201,13 +221,13 @@ int blufi_aes_encrypt(uint8_t iv8, uint8_t *crypt_data, int crypt_len)
     return crypt_len;
 }
 
-int blufi_aes_decrypt(uint8_t iv8, uint8_t *crypt_data, int crypt_len)
+static int decrypt_locked(uint8_t iv8, uint8_t *crypt_data, int crypt_len)
 {
     int ret;
     size_t iv_offset = 0;
     uint8_t iv0[16];
 
-    if (!blufi_sec) {
+    if (!blufi_sec || !blufi_sec->key_ready) {
         return -1;
     }
 
@@ -228,7 +248,7 @@ uint16_t blufi_crc_checksum(uint8_t iv8, uint8_t *data, int len)
     return esp_crc16_be(0, data, len);
 }
 
-esp_err_t blufi_security_init(void)
+static esp_err_t security_init_locked(void)
 {
     blufi_sec = (struct blufi_security *)malloc(sizeof(struct blufi_security));
     if (blufi_sec == NULL) {
@@ -244,7 +264,7 @@ esp_err_t blufi_security_init(void)
     return 0;
 }
 
-void blufi_security_deinit(void)
+static void security_deinit_locked(void)
 {
     if (blufi_sec == NULL) {
         return;
@@ -260,4 +280,47 @@ void blufi_security_deinit(void)
 
     free(blufi_sec);
     blufi_sec = NULL;
+}
+
+void blufi_dh_negotiate_data_handler(uint8_t* data, int len, uint8_t** output_data,
+                                     int* output_len, bool* need_free) {
+    *output_data = NULL;
+    *output_len = 0;
+    *need_free = false;
+    if (!s_security_mutex) { return; }
+    xSemaphoreTake(s_security_mutex, portMAX_DELAY);
+    negotiate_locked(data, len, output_data, output_len, need_free);
+    xSemaphoreGive(s_security_mutex);
+}
+
+int blufi_aes_encrypt(uint8_t iv, uint8_t* data, int len) {
+    if (!s_security_mutex || !data || len < 0) { return -1; }
+    xSemaphoreTake(s_security_mutex, portMAX_DELAY);
+    int result = encrypt_locked(iv, data, len);
+    xSemaphoreGive(s_security_mutex);
+    return result;
+}
+
+int blufi_aes_decrypt(uint8_t iv, uint8_t* data, int len) {
+    if (!s_security_mutex || !data || len < 0) { return -1; }
+    xSemaphoreTake(s_security_mutex, portMAX_DELAY);
+    int result = decrypt_locked(iv, data, len);
+    xSemaphoreGive(s_security_mutex);
+    return result;
+}
+
+esp_err_t blufi_security_init(void) {
+    if (!s_security_mutex) { return ESP_ERR_INVALID_STATE; }
+    xSemaphoreTake(s_security_mutex, portMAX_DELAY);
+    security_deinit_locked();
+    esp_err_t result = security_init_locked();
+    xSemaphoreGive(s_security_mutex);
+    return result;
+}
+
+void blufi_security_deinit(void) {
+    if (!s_security_mutex) { return; }
+    xSemaphoreTake(s_security_mutex, portMAX_DELAY);
+    security_deinit_locked();
+    xSemaphoreGive(s_security_mutex);
 }

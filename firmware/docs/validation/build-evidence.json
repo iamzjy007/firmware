@@ -1,0 +1,96 @@
+{
+  "recorded_utc": "2026-10-26T07:01:48.818401+00:00",
+  "firmware_base_commit": "5d900503e80a2b424d891bbbe1d5dcd1a1cfc827",
+  "epdiy_commit": "42c16127dc5d4bca15e830624f22666ad914575f",
+  "source_state": "uncommitted changes; source manifest captures production C/H/linker/config inputs",
+  "production_source_manifest_sha256": "39bf7df6b8fdb6a9348d72432ebb792e173d6943b4d4388037b391eb72cd54ab",
+  "production_source_file_count": 83,
+  "builds": {
+    "5.3.5": {
+      "build_result": "passed",
+      "partition_size_check": "passed",
+      "target": "esp32s3",
+      "idf_commit": "0c45a102a96e82000f145b786a20de229b9f8557",
+      "binary_bytes": 4205248,
+      "binary_sha256": "9955f080ad2f425a6d029583dbeca105a94589678e8053b2e8e74bedd5158ff5",
+      "binary_mtime_utc": "2026-10-26T07:01:08.338267+00:00",
+      "app_partition_bytes": 6291456,
+      "remaining_app_partition_bytes": 2086208,
+      "sdkconfig_sha256": "79ef1a02a4d16462abef3b0890e73b9b52f3b0ad1b53753193717bedef70e137",
+      "build_log": "/workspace/.setup/final-build-firmware-5.3.5.log",
+      "size_report": "size-idf-5.3.5.txt",
+      "production_sources_newer_than_binary": []
+    },
+    "5.4.3": {
+      "build_result": "passed",
+      "partition_size_check": "passed",
+      "target": "esp32s3",
+      "idf_commit": "ea1c174c1cbb7348bd8ba0ff1eb306246938dd80",
+      "binary_bytes": 4185232,
+      "binary_sha256": "39bfd67952c71ade14e9b20bccd31635c0c09e1b2e9ada03bbe5a5b6e9f83ac0",
+      "binary_mtime_utc": "2026-10-26T07:01:35.439277+00:00",
+      "app_partition_bytes": 6291456,
+      "remaining_app_partition_bytes": 2106224,
+      "sdkconfig_sha256": "a28e962d9c571a78cf15ad1f0f3be30ae538141127887c04c729faf82cb121c2",
+      "build_log": "/workspace/.setup/final-build-firmware-5.4.3.log",
+      "size_report": "size-idf-5.4.3.txt",
+      "production_sources_newer_than_binary": []
+    }
+  },
+  "elf_symbols_idf_5_3_5": {
+    "s_books": {
+      "address": "0x3c3f5388",
+      "bytes": 41472,
+      "kind": "b"
+    },
+    "s_fonts": {
+      "address": "0x3c3f0288",
+      "bytes": 20736,
+      "kind": "b"
+    },
+    "s_open_book": {
+      "address": "0x3c3f0000",
+      "bytes": 648,
+      "kind": "b"
+    },
+    "s_queue_control": {
+      "address": "0x3fcabbcc",
+      "bytes": 84,
+      "kind": "b"
+    },
+    "s_queue_storage": {
+      "address": "0x3fcab26c",
+      "bytes": 2400,
+      "kind": "b"
+    },
+    "s_results": {
+      "address": "0x3fca9018",
+      "bytes": 256,
+      "kind": "b"
+    },
+    "s_snapshot": {
+      "address": "0x3fca8f7c",
+      "bytes": 152,
+      "kind": "b"
+    },
+    "s_worker_control": {
+      "address": "0x3fcab118",
+      "bytes": 340,
+      "kind": "b"
+    },
+    "s_worker_stack": {
+      "address": "0x3fca9118",
+      "bytes": 8192,
+      "kind": "b"
+    }
+  },
+  "external_list_bytes": 62208,
+  "radio_owner_core_static_bytes": 11016,
+  "radio_owner_results_snapshot_bytes": 408,
+  "runtime_heap_measurement": "not performed; map/size remaining bytes are not free heap or largest contiguous block",
+  "hardware_flash_and_phone_interop": "not performed; no USB serial board attached",
+  "notes": [
+    "External PSRAM BSS may be grouped under Flash Data .bss by esp-idf-size; ELF addresses confirm the lists are external.",
+    "Static radio owner includes a fixed 8KiB internal stack; this is not a net new 8KiB steady-state cost compared with the old dynamically-created radio task."
+  ]
+}

@@ -7,6 +7,10 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
+#include "esp_heap_caps.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
 
 #include "esp_event.h"
 #include "esp_log.h"
@@ -21,6 +25,43 @@
 
 #define WIFI_CONN_MAX_RETRY 5
 #define WIFI_SCAN_AUTH_THRESHOLD WIFI_AUTH_WPA2_PSK
+#define BLUFI_EVENT_QUEUE_LENGTH 24
+#define BLUFI_SCAN_MAX_APS 32
+
+typedef struct {
+    uint32_t generation;
+    int kind; /* 0: BluFi, 1: Wi-Fi, 2: IP */
+    int32_t id;
+    esp_blufi_cb_param_t param;
+    union {
+        wifi_event_sta_connected_t connected;
+        wifi_event_sta_disconnected_t disconnected;
+        ip_event_got_ip_t ip;
+    } wifi;
+    uint8_t bytes[64];
+} blufi_work_t;
+
+static QueueHandle_t s_work;
+static StaticQueue_t s_work_control;
+static uint8_t* s_work_storage;
+static uint32_t s_generation;
+static bool s_accepting;
+static bool s_overflow;
+static net_blufi_wake_fn s_wake_cb;
+static bool s_success;
+
+static bool accepting(void) {
+    return __atomic_load_n(&s_accepting, __ATOMIC_ACQUIRE);
+}
+static void post_work(blufi_work_t* work) {
+    if (!accepting()) { return; }
+    work->generation = __atomic_load_n(&s_generation, __ATOMIC_ACQUIRE);
+    if (!s_work || xQueueSend(s_work, work, 0) != pdTRUE) {
+        __atomic_store_n(&s_overflow, true, __ATOMIC_RELEASE);
+    }
+    if (s_wake_cb) { s_wake_cb(); }
+}
+
 
 static bool s_active;
 static bool s_handlers;
@@ -29,7 +70,8 @@ static bool s_sta_connected;
 static bool s_sta_got_ip;
 static bool s_sta_is_connecting;
 static uint8_t s_wifi_retry;
-static esp_timer_handle_t s_wifi_retry_timer;
+/* Owner-only monotonic deadline: no timer callback can cross provisioning sessions. */
+static int64_t s_wifi_retry_due_us;
 static uint8_t s_sta_bssid[6];
 static uint8_t s_sta_ssid[32];
 static int s_sta_ssid_len;
@@ -55,14 +97,19 @@ static bool ensure_handlers(void) {
             "event handler registration failed wifi=%s ip=%s", esp_err_to_name(wifi_error),
             esp_err_to_name(ip_error)
         );
+        if (wifi_error == ESP_OK) {
+            esp_event_handler_unregister(WIFI_EVENT, ESP_EVENT_ANY_ID, on_wifi);
+        }
+        if (ip_error == ESP_OK) {
+            esp_event_handler_unregister(IP_EVENT, IP_EVENT_STA_GOT_IP, on_wifi);
+        }
         return false;
     }
     s_handlers = true;
     return true;
 }
 
-static void wifi_retry_timer_cb(void* arg) {
-    (void)arg;
+static void process_retry(void) {
     if (s_active && s_sta_is_connecting && !s_sta_connected) {
         if (s_wifi_retry >= WIFI_CONN_MAX_RETRY - 1) {
             s_sta_is_connecting = false;
@@ -80,17 +127,7 @@ static void wifi_retry_timer_cb(void* arg) {
 }
 
 static void schedule_wifi_retry(void) {
-    if (!s_wifi_retry_timer) {
-        const esp_timer_create_args_t args = {
-            .callback = wifi_retry_timer_cb,
-            .name = "wifi_retry",
-        };
-        if (esp_timer_create(&args, &s_wifi_retry_timer) != ESP_OK) {
-            return;
-        }
-    }
-    esp_timer_stop(s_wifi_retry_timer);
-    esp_timer_start_once(s_wifi_retry_timer, 1500000);
+    s_wifi_retry_due_us = esp_timer_get_time() + 1500000;
 }
 
 static void status(const char* text) {
@@ -100,14 +137,12 @@ static void status(const char* text) {
 }
 
 static bool ensure_wifi(void) {
-    if (!s_wifi_ready_cb) {
-        return true;
-    }
-    if (!s_wifi_ready_cb()) {
+    if (!ensure_handlers()) { return false; }
+    if (s_wifi_ready_cb && !s_wifi_ready_cb()) {
         status("WiFi启动失败");
         return false;
     }
-    return ensure_handlers();
+    return true;
 }
 
 static void record_conn_info(int rssi, uint8_t reason) {
@@ -135,9 +170,8 @@ static void wifi_connect(void) {
 }
 
 static bool wifi_connect_saved(void) {
-    if (!ensure_wifi()) {
-        return false;
-    }
+    /* Called only after a handset explicitly requests current Wi-Fi status. */
+    if (!ensure_wifi()) { return false; }
     wifi_ap_record_t ap;
     memset(&ap, 0, sizeof(ap));
     if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
@@ -188,9 +222,11 @@ static void report_wifi_status(void) {
         s_sta_connected = true;
         s_sta_is_connecting = false;
         memcpy(s_sta_bssid, ap.bssid, 6);
-        memcpy(s_sta_ssid, ap.ssid, sizeof(ap.ssid));
-        s_sta_ssid_len = (int)strlen((char*)ap.ssid);
+        memcpy(s_sta_ssid, ap.ssid, sizeof(s_sta_ssid));
+        s_sta_ssid_len = (int)strnlen((char*)ap.ssid, sizeof(s_sta_ssid));
     }
+    s_sta_connected = linked;
+    s_sta_got_ip = has_ip;
     if (has_ip) {
         s_sta_got_ip = true;
         s_sta_connected = true;
@@ -230,22 +266,20 @@ static void report_wifi_status(void) {
     }
 }
 
-static void on_wifi(void* arg, esp_event_base_t base, int32_t id, void* data) {
-    (void)arg;
+static void process_wifi(esp_event_base_t base, int32_t id, void* data) {
     if (!s_active) {
         return;
     }
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_CONNECTED) {
         wifi_event_sta_connected_t* event = (wifi_event_sta_connected_t*)data;
         memcpy(s_sta_bssid, event->bssid, 6);
-        memcpy(s_sta_ssid, event->ssid, event->ssid_len);
-        s_sta_ssid_len = event->ssid_len;
+        s_sta_ssid_len = event->ssid_len > sizeof(s_sta_ssid) ? sizeof(s_sta_ssid) : event->ssid_len;
+        memset(s_sta_ssid, 0, sizeof(s_sta_ssid));
+        memcpy(s_sta_ssid, event->ssid, s_sta_ssid_len);
         s_sta_connected = true;
         s_sta_is_connecting = false;
         s_wifi_retry = 0;
-        if (s_wifi_retry_timer) {
-            esp_timer_stop(s_wifi_retry_timer);
-        }
+        s_wifi_retry_due_us = 0;
         status("已连路由器");
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         wifi_event_sta_disconnected_t* event = (wifi_event_sta_disconnected_t*)data;
@@ -265,39 +299,39 @@ static void on_wifi(void* arg, esp_event_base_t base, int32_t id, void* data) {
             status("连路由器失败");
         }
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_SCAN_DONE) {
-        uint16_t ap_count = 0;
-        esp_wifi_scan_get_ap_num(&ap_count);
-        BLUFI_INFO("WiFi scan done count=%u", (unsigned)ap_count);
-        if (ap_count == 0) {
-            status("未扫到热点");
-            return;
-        }
-        wifi_ap_record_t* ap_list = (wifi_ap_record_t*)malloc(sizeof(wifi_ap_record_t) * ap_count);
-        if (!ap_list) {
-            return;
-        }
-        if (esp_wifi_scan_get_ap_records(&ap_count, ap_list) != ESP_OK) {
+        uint16_t ap_count = BLUFI_SCAN_MAX_APS;
+        wifi_ap_record_t* ap_list = heap_caps_malloc(
+            BLUFI_SCAN_MAX_APS * sizeof(*ap_list), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        esp_blufi_ap_record_t* blufi_list = heap_caps_calloc(
+            BLUFI_SCAN_MAX_APS, sizeof(*blufi_list), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (!ap_list || !blufi_list) {
+            esp_wifi_clear_ap_list();
             free(ap_list);
+            free(blufi_list);
+            esp_blufi_send_error_info(ESP_BLUFI_WIFI_SCAN_FAIL);
+            status("扫描内存不足");
             return;
         }
-        esp_blufi_ap_record_t* blufi_list =
-            (esp_blufi_ap_record_t*)malloc(ap_count * sizeof(esp_blufi_ap_record_t));
-        if (!blufi_list) {
-            free(ap_list);
-            return;
+        esp_err_t result = esp_wifi_scan_get_ap_records(&ap_count, ap_list);
+        /* Also release records omitted by the bounded result limit. */
+        esp_wifi_clear_ap_list();
+        if (result == ESP_OK) {
+            for (uint16_t i = 0; i < ap_count; i++) {
+                blufi_list[i].rssi = ap_list[i].rssi;
+                memcpy(blufi_list[i].ssid, ap_list[i].ssid, sizeof(ap_list[i].ssid));
+            }
+            if (s_ble_connected) {
+                result = esp_blufi_send_wifi_list(ap_count, blufi_list);
+            }
         }
-        for (uint16_t i = 0; i < ap_count; i++) {
-            blufi_list[i].rssi = ap_list[i].rssi;
-            memcpy(blufi_list[i].ssid, ap_list[i].ssid, sizeof(ap_list[i].ssid));
-        }
-        if (s_ble_connected) {
-            esp_err_t err = esp_blufi_send_wifi_list(ap_count, blufi_list);
-            BLUFI_INFO("send WiFi list count=%u result=%s", (unsigned)ap_count, esp_err_to_name(err));
-            status(err == ESP_OK ? "已发送WiFi列表" : "发送WiFi列表失败");
-        }
-        esp_wifi_scan_stop();
         free(ap_list);
         free(blufi_list);
+        if (result != ESP_OK) {
+            esp_blufi_send_error_info(ESP_BLUFI_WIFI_SCAN_FAIL);
+            status("发送WiFi列表失败");
+        } else {
+            status(ap_count ? "已发送WiFi列表" : "未扫到热点");
+        }
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         ip_event_got_ip_t* ev = (ip_event_got_ip_t*)data;
         s_sta_got_ip = true;
@@ -309,12 +343,13 @@ static void on_wifi(void* arg, esp_event_base_t base, int32_t id, void* data) {
         if (s_ble_connected) {
             esp_blufi_send_custom_data((uint8_t*)msg, (int)strlen(msg));
         }
+        s_success = true;
         status("配网成功");
         BLUFI_INFO("got ip " IPSTR " report sent", IP2STR(&ev->ip_info.ip));
     }
 }
 
-static void event_callback(esp_blufi_cb_event_t event, esp_blufi_cb_param_t* param) {
+static void process_event(esp_blufi_cb_event_t event, esp_blufi_cb_param_t* param) {
     switch (event) {
         case ESP_BLUFI_EVENT_INIT_FINISH:
             BLUFI_INFO("init finish, start adv");
@@ -327,15 +362,10 @@ static void event_callback(esp_blufi_cb_event_t event, esp_blufi_cb_param_t* par
         case ESP_BLUFI_EVENT_BLE_CONNECT:
             s_ble_connected = true;
             esp_blufi_adv_stop();
-            blufi_security_init();
             status("手机已连接");
-            if (!s_sta_connected && !s_sta_is_connecting && wifi_connect_saved()) {
-                status("连接已保存WiFi");
-            }
             break;
         case ESP_BLUFI_EVENT_BLE_DISCONNECT:
             s_ble_connected = false;
-            blufi_security_deinit();
             if (s_active) {
                 esp_blufi_adv_start();
                 status("手机已断开");
@@ -357,6 +387,8 @@ static void event_callback(esp_blufi_cb_event_t event, esp_blufi_cb_param_t* par
             wifi_connect();
             break;
         case ESP_BLUFI_EVENT_REQ_DISCONNECT_FROM_AP:
+            s_sta_is_connecting = false;
+            s_wifi_retry_due_us = 0;
             if (ensure_wifi()) {
                 esp_wifi_disconnect();
             }
@@ -392,20 +424,24 @@ static void event_callback(esp_blufi_cb_event_t event, esp_blufi_cb_param_t* par
             esp_wifi_set_config(WIFI_IF_STA, &s_sta_config);
             break;
         case ESP_BLUFI_EVENT_RECV_STA_SSID:
-            if (param->sta_ssid.ssid_len >= sizeof(s_sta_config.sta.ssid)) {
+            if (param->sta_ssid.ssid_len > sizeof(s_sta_config.sta.ssid)) {
                 esp_blufi_send_error_info(ESP_BLUFI_DATA_FORMAT_ERROR);
                 break;
             }
             if (!ensure_wifi()) {
                 break;
             }
+            s_sta_config.sta.bssid_set = false;
+            memset(s_sta_config.sta.ssid, 0, sizeof(s_sta_config.sta.ssid));
             memcpy(s_sta_config.sta.ssid, param->sta_ssid.ssid, param->sta_ssid.ssid_len);
-            s_sta_config.sta.ssid[param->sta_ssid.ssid_len] = '\0';
+            if (param->sta_ssid.ssid_len < sizeof(s_sta_config.sta.ssid)) {
+                s_sta_config.sta.ssid[param->sta_ssid.ssid_len] = '\0';
+            }
             esp_wifi_set_config(WIFI_IF_STA, &s_sta_config);
             status("收到SSID");
             break;
         case ESP_BLUFI_EVENT_RECV_STA_PASSWD:
-            if (param->sta_passwd.passwd_len >= sizeof(s_sta_config.sta.password)) {
+            if (param->sta_passwd.passwd_len > sizeof(s_sta_config.sta.password)) {
                 esp_blufi_send_error_info(ESP_BLUFI_DATA_FORMAT_ERROR);
                 break;
             }
@@ -413,7 +449,9 @@ static void event_callback(esp_blufi_cb_event_t event, esp_blufi_cb_param_t* par
                 break;
             }
             memcpy(s_sta_config.sta.password, param->sta_passwd.passwd, param->sta_passwd.passwd_len);
-            s_sta_config.sta.password[param->sta_passwd.passwd_len] = '\0';
+            if (param->sta_passwd.passwd_len < sizeof(s_sta_config.sta.password)) {
+                s_sta_config.sta.password[param->sta_passwd.passwd_len] = '\0';
+            }
             s_sta_config.sta.threshold.authmode = WIFI_SCAN_AUTH_THRESHOLD;
             esp_wifi_set_config(WIFI_IF_STA, &s_sta_config);
             status("收到WiFi密码");
@@ -437,6 +475,98 @@ static void event_callback(esp_blufi_cb_event_t event, esp_blufi_cb_param_t* par
         default:
             break;
     }
+}
+
+/* SDK callbacks only copy bounded data. Wi-Fi and application state belong to radio. */
+static void on_wifi(void* arg, esp_event_base_t base, int32_t id, void* data) {
+    (void)arg;
+    if (!accepting()) { return; }
+    blufi_work_t work = {.kind = base == IP_EVENT ? 2 : 1, .id = id};
+    if (base == WIFI_EVENT && id == WIFI_EVENT_STA_CONNECTED) {
+        work.wifi.connected = *(wifi_event_sta_connected_t*)data;
+    } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        work.wifi.disconnected = *(wifi_event_sta_disconnected_t*)data;
+    } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
+        work.wifi.ip = *(ip_event_got_ip_t*)data;
+    } else if (!(base == WIFI_EVENT && id == WIFI_EVENT_SCAN_DONE)) {
+        return;
+    }
+    post_work(&work);
+}
+
+static void event_callback(esp_blufi_cb_event_t event, esp_blufi_cb_param_t* param) {
+    if (event == ESP_BLUFI_EVENT_INIT_FINISH) {
+        net_blufi_host_profile_event(true, param->init_finish.state == ESP_BLUFI_INIT_OK);
+    } else if (event == ESP_BLUFI_EVENT_DEINIT_FINISH) {
+        net_blufi_host_profile_event(false, true);
+    }
+    if (!accepting()) { return; }
+    /* Security must be ready before the peer can send its next protocol packet. */
+    if (event == ESP_BLUFI_EVENT_BLE_CONNECT && blufi_security_init() != ESP_OK) {
+        __atomic_store_n(&s_overflow, true, __ATOMIC_RELEASE);
+        if (s_wake_cb) { s_wake_cb(); }
+        return;
+    }
+    if (event == ESP_BLUFI_EVENT_BLE_DISCONNECT) { blufi_security_deinit(); }
+    blufi_work_t work = {.kind = 0, .id = event};
+    if (param) { work.param = *param; }
+    if (event == ESP_BLUFI_EVENT_RECV_STA_SSID) {
+        if (param->sta_ssid.ssid_len > 32) {
+            work.id = ESP_BLUFI_EVENT_REPORT_ERROR;
+            work.param.report_error.state = ESP_BLUFI_DATA_FORMAT_ERROR;
+        } else {
+            memcpy(work.bytes, param->sta_ssid.ssid, param->sta_ssid.ssid_len);
+        }
+    } else if (event == ESP_BLUFI_EVENT_RECV_STA_PASSWD) {
+        if (param->sta_passwd.passwd_len > sizeof(work.bytes)) {
+            work.id = ESP_BLUFI_EVENT_REPORT_ERROR;
+            work.param.report_error.state = ESP_BLUFI_DATA_FORMAT_ERROR;
+        } else {
+            memcpy(work.bytes, param->sta_passwd.passwd, param->sta_passwd.passwd_len);
+        }
+    }
+    post_work(&work);
+}
+
+void net_blufi_set_wake_cb(net_blufi_wake_fn cb) { s_wake_cb = cb; }
+
+static bool process_overflow(void) {
+    if (!__atomic_exchange_n(&s_overflow, false, __ATOMIC_ACQ_REL)) { return false; }
+    net_blufi_stop();
+    status("配网事件过载，请重试");
+    return true;
+}
+
+void net_blufi_process(void) {
+    if (s_active && !net_blufi_host_healthy()) {
+        net_blufi_stop();
+        status("蓝牙协议异常，请重试");
+        return;
+    }
+    if (process_overflow()) { return; }
+    blufi_work_t work;
+    /* A continuously replenished peer queue must not starve cancellation/control requests. */
+    for (unsigned processed = 0; processed < BLUFI_EVENT_QUEUE_LENGTH; processed++) {
+        if (!s_active || process_overflow()) { return; }
+        if (!s_work || xQueueReceive(s_work, &work, 0) != pdTRUE) { break; }
+        if (work.generation != __atomic_load_n(&s_generation, __ATOMIC_ACQUIRE)) { continue; }
+        if (work.kind == 0) {
+            if (work.id == ESP_BLUFI_EVENT_RECV_STA_SSID) {
+                work.param.sta_ssid.ssid = work.bytes;
+            } else if (work.id == ESP_BLUFI_EVENT_RECV_STA_PASSWD) {
+                work.param.sta_passwd.passwd = work.bytes;
+            }
+            process_event((esp_blufi_cb_event_t)work.id, &work.param);
+        } else {
+            process_wifi(work.kind == 2 ? IP_EVENT : WIFI_EVENT, work.id, &work.wifi);
+        }
+    }
+    if (!s_active || process_overflow()) { return; }
+    if (s_wifi_retry_due_us && esp_timer_get_time() >= s_wifi_retry_due_us) {
+        s_wifi_retry_due_us = 0;
+        process_retry();
+    }
+    if (s_work && uxQueueMessagesWaiting(s_work) && s_wake_cb) { s_wake_cb(); }
 }
 
 static esp_blufi_callbacks_t s_callbacks = {
@@ -463,12 +593,27 @@ bool net_blufi_start(const char* device_name) {
     if (s_active) {
         return true;
     }
+    if (!s_work) {
+        s_work_storage = heap_caps_malloc(BLUFI_EVENT_QUEUE_LENGTH * sizeof(blufi_work_t),
+                                         MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (!s_work_storage) { status("配网队列内存不足"); return false; }
+        s_work = xQueueCreateStatic(BLUFI_EVENT_QUEUE_LENGTH, sizeof(blufi_work_t),
+                                   s_work_storage, &s_work_control);
+        if (!s_work) { free(s_work_storage); s_work_storage = NULL; return false; }
+    }
+    xQueueReset(s_work);
+    __atomic_add_fetch(&s_generation, 1, __ATOMIC_ACQ_REL);
+    __atomic_store_n(&s_overflow, false, __ATOMIC_RELEASE);
+    blufi_security_prepare();
+    __atomic_store_n(&s_accepting, true, __ATOMIC_RELEASE);
     memset(&s_sta_config, 0, sizeof(s_sta_config));
+    s_success = false;
     s_ble_connected = false;
     s_sta_connected = false;
     s_sta_got_ip = false;
     s_sta_is_connecting = false;
     s_wifi_retry = 0;
+    s_wifi_retry_due_us = 0;
     record_conn_info(-128, 255);
 
     net_blufi_set_device_name(device_name);
@@ -477,13 +622,17 @@ bool net_blufi_start(const char* device_name) {
     esp_err_t err = net_blufi_host_and_cb_init(&s_callbacks);
     if (err != ESP_OK) {
         BLUFI_ERROR("host init %s", esp_err_to_name(err));
+        __atomic_store_n(&s_accepting, false, __ATOMIC_RELEASE);
+        blufi_security_deinit();
+        xQueueReset(s_work);
         status("BluFi启动失败");
         return false;
     }
 
     s_active = true;
+    net_blufi_process();
     BLUFI_INFO("BluFi started name=%s ver=%04x", device_name ? device_name : "", esp_blufi_get_version());
-    return true;
+    return s_active;
 }
 
 bool net_blufi_connect_saved(void) {
@@ -497,13 +646,22 @@ void net_blufi_stop(void) {
     if (!s_active) {
         return;
     }
+    __atomic_store_n(&s_accepting, false, __ATOMIC_RELEASE);
     s_active = false;
-    if (s_wifi_retry_timer) {
-        esp_timer_stop(s_wifi_retry_timer);
-    }
+    __atomic_add_fetch(&s_generation, 1, __ATOMIC_ACQ_REL);
+    s_wifi_retry_due_us = 0;
     s_ble_connected = false;
-    blufi_security_deinit();
-    net_blufi_host_deinit();
-    status("已取消");
+    s_sta_is_connecting = false;
+    esp_wifi_scan_stop();
+    esp_wifi_clear_ap_list();
+    esp_err_t result = net_blufi_host_deinit();
+    /* No SDK callback can retain the context after successful host/BTC shutdown. */
+    if (result == ESP_OK) { blufi_security_deinit(); }
+    if (s_work) { xQueueReset(s_work); }
+    if (result != ESP_OK) {
+        status("蓝牙停止超时，请重启");
+    } else {
+        status(s_success ? "配网成功" : "已取消");
+    }
     BLUFI_INFO("BluFi stopped");
 }

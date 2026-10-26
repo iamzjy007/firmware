@@ -30,7 +30,9 @@ class BlufiProtocol {
             onError: null,
             onLog: null,
             onNegotiationComplete: null,
-            onVersionReceived: null
+            onVersionReceived: null,
+            onCustomData: null,
+            onAckRequired: null
         };
     }
 
@@ -53,6 +55,9 @@ class BlufiProtocol {
         this.buffer = [];
         this.bleData = [];
         this.flagEnd = false;
+        this._rxSequence = null;
+        this._lastFrame = null;
+        this._fragment = null;
     }
 
 
@@ -71,11 +76,12 @@ class BlufiProtocol {
 
     /**
      * 构建 BLUFI 数据包（基于 ESP-IDF 定义）
-     * 格式: [type+subtype][sequence][length][data...]
+     * 格式: [type+subtype][frame control][sequence][length][data...]
      */
     buildPacket(frameType, subtype, data) {
-        const sequence = this.getNextSequence();
         const dataLength = data ? data.length : 0;
+        if (dataLength > 255) throw new Error("BluFi payload exceeds one-byte length");
+        const sequence = this.getNextSequence();
 
         // 使用 Constants.BLUFI_BUILD_TYPE 宏构建类型+子类型字节
         const typeSubtypeByte = Constants.BLUFI_BUILD_TYPE(frameType, subtype);
@@ -99,9 +105,7 @@ class BlufiProtocol {
         // this.log('构建完整数据:', Array.from(packet));
         // this.log(`构建数据包: ${typeStr}, 子类型=0x${subtypeValue.toString(16)}, 序列=${sequence}, 长度=${dataLength}`);
 
-        if (this.debugMode && dataLength > 0) {
-            this.log('数据内容:', Array.from(data));
-        }
+        // Never log packet bodies: they can contain Wi-Fi credentials.
 
         return packet;
     }
@@ -110,14 +114,23 @@ class BlufiProtocol {
      * 解析接收到的数据包
      */
     parsePacket(data) {
-        if (data.length < 3) {
-            throw new Error('数据包长度不足');
-        }
-
+        if (data.length < 4) throw new Error('BluFi header truncated');
         const typeSubtypeByte = data[0];
         const frameCtrl = data[1];
         const sequence = data[2];
         const length = data[3];
+        if (frameCtrl & 0x01) throw new Error('Encrypted BluFi frames require a supported secure client');
+        const checkLength = (frameCtrl & 0x02) ? 2 : 0;
+        if (data.length !== 4 + length + checkLength) throw new Error('BluFi length mismatch');
+        if (checkLength) {
+            let crc = 0xffff; // esp_crc16_be(0, seq + length + plaintext payload)
+            for (const value of data.slice(2, 4 + length)) {
+                crc ^= value << 8;
+                for (let bit = 0; bit < 8; bit++) crc = ((crc << 1) ^ ((crc & 0x8000) ? 0x1021 : 0)) & 0xffff;
+            }
+            crc = (~crc) & 0xffff;
+            if (crc !== (data[4 + length] | (data[5 + length] << 8))) throw new Error('BluFi checksum mismatch');
+        }
         const payload = data.slice(4, 4 + length);
 
         const frameType = Constants.BLUFI_GET_TYPE(typeSubtypeByte);
@@ -142,60 +155,13 @@ class BlufiProtocol {
      * 发送协商请求（数据帧，子类型 NEG）
      */
     async sendNegotiation() {
-        try {
-            this.log('发送协商请求...');
-
-            // 协商数据: [帧控制][版本][安全模式][校验类型]
-            // 帧控制通常为0
-            // 版本: 0x01 (BLUFI v1.0)
-            // 安全模式: 0x01|0x02|0x04 = 0x07 (支持所有模式)
-            // 校验类型: 0x01 (CRC)
-            const negotiateData = new Uint8Array([
-                0x00, // 帧控制
-                0x01, // 版本
-                0x07, // 安全模式
-                0x01 // 校验类型
-            ]);
-
-            const packet = this.buildPacket(
-                Constants.BLUFI_TYPE.DATA, // 数据帧
-                Constants.BLUFI_DATA_SUBTYPE.NEG, // 协商子类型
-                negotiateData
-            );
-
-            await this.sendPacket(packet);
-            this.log('协商请求已发送');
-            return true;
-
-        } catch (error) {
-            this.handleError('发送协商失败', error);
-            return false;
-        }
+        this.handleError('安全协商不可用', new Error('This client does not implement DH/AES negotiation'));
+        return false;
     }
-
 
     getBlufiBuildPacketGetNegotitionData() {
-        // 协商数据: [帧控制][版本][安全模式][校验类型]
-        // 帧控制通常为0
-        // 版本: 0x01 (BLUFI v1.0)
-        // 安全模式: 0x01|0x02|0x04 = 0x07 (支持所有模式)
-        // 校验类型: 0x01 (CRC)
-        const negotiateData = new Uint8Array([
-            0x00, // 帧控制
-            0x01, // 版本
-            0x07, // 安全模式
-            0x01 // 校验类型
-        ]);
-
-        const packet = this.buildPacket(
-            Constants.BLUFI_TYPE.DATA, // 数据帧
-            Constants.BLUFI_DATA_SUBTYPE.NEG, // 协商子类型
-            negotiateData
-        );
-
-        return (new Uint8Array(packet)).buffer;
+        throw new Error('This client does not implement DH/AES negotiation');
     }
-
 
     /**
      * 
@@ -324,48 +290,77 @@ class BlufiProtocol {
      */
     handleNotification(arrayBuffer) {
         try {
-            const rawBytes = new Uint8Array(arrayBuffer);
-            const rawText = this.bytesToString(rawBytes);
-            const ipHit = rawText.match(/OK\s*IP=(\d{1,3}(?:\.\d{1,3}){3})/i);
-            if (ipHit && this.callbacks.onCustomData) {
-                this.callbacks.onCustomData('OK IP=' + ipHit[1], rawBytes);
+            const data = new Uint8Array(arrayBuffer);
+            const parsed = this.parsePacket(data);
+            const signature = Array.from(data).join(',');
+            if (parsed.sequence === this._rxSequence && signature === this._lastFrame) return;
+            if (this._rxSequence != null && parsed.sequence !== ((this._rxSequence + 1) & 0xff)) {
+                throw new Error('BluFi receive sequence mismatch');
             }
-            let list = (utils.ab2hex(arrayBuffer));
-            let result = this.bleData;
-            list = this.isDataEnd(utils.hexToBinArray(list[1]), list);
-            //拼接一起
-            result = this.bleData.concat(list);
-            this.bleData = result;
-            // 是否已经结束
-            if (this.flagEnd) {
-                this.flagEnd = false;
-                const completeData = this.bleData.slice();
-                this.bleData = [];
-                const data = new Uint8Array(arrayBuffer);
-                // 解析数据包
-                const parsed = this.parsePacket(data);
-                const {
-                    frameType,
-                    subtype,
-                    sequence,
-                    length,
-                    payload,
-                    isCtrlFrame,
-                    isDataFrame
-                } = parsed;
-                this.log(`收到数据包: ${isCtrlFrame ? '控制帧' : '数据帧'}, 子类型=0x${subtype.toString(16)}, 序列=${sequence}, 长度=${length}`);
-                // 根据帧类型处理
-                if (isCtrlFrame) {
-                    this.handleCtrlFrame(subtype, payload, sequence, completeData);
-                } else if (isDataFrame) {
-                    this.handleDataFrame(subtype, payload, sequence, completeData);
-                } else {
-                    this.log(`未知帧类型: ${frameType}`);
+            this._rxSequence = parsed.sequence;
+            this._lastFrame = signature;
+            if (this._fragment && Date.now() - this._fragment.updated > 10000) {
+                throw new Error('BluFi fragment timed out');
+            }
+            let payload = parsed.payload;
+            if (parsed.frameCtrl & 0x10) {
+                if (payload.length < 3) throw new Error('BluFi fragment header truncated');
+                const remaining = payload[0] | (payload[1] << 8);
+                const part = payload.slice(2);
+                if (!this._fragment) {
+                    if (remaining > 16384 || remaining <= part.length) throw new Error('BluFi fragment length invalid');
+                    this._fragment = { type: parsed.typeSubtypeByte, total: remaining, bytes: [], updated: Date.now() };
                 }
+                const fragment = this._fragment;
+                if (fragment.type !== parsed.typeSubtypeByte ||
+                    remaining !== fragment.total - fragment.bytes.length || part.length >= remaining) {
+                    throw new Error('BluFi fragment continuity mismatch');
+                }
+                fragment.bytes.push(...part);
+                fragment.updated = Date.now();
+                if ((parsed.frameCtrl & 0x08) && this.callbacks.onAckRequired) this.callbacks.onAckRequired(parsed.sequence);
+                return;
             }
+            if (this._fragment) {
+                const fragment = this._fragment;
+                if (fragment.type !== parsed.typeSubtypeByte || fragment.bytes.length + payload.length !== fragment.total) {
+                    throw new Error('BluFi final fragment mismatch');
+                }
+                payload = Uint8Array.from(fragment.bytes.concat(Array.from(payload)));
+                this._fragment = null;
+            }
+            if ((parsed.frameCtrl & 0x08) && this.callbacks.onAckRequired) this.callbacks.onAckRequired(parsed.sequence);
+            if (parsed.isCtrlFrame) this.handleCtrlFrame(parsed.subtype, payload, parsed.sequence);
+            else if (parsed.isDataFrame) this.handleDataFrame(parsed.subtype, payload, parsed.sequence, payload);
+            else throw new Error('Unknown BluFi frame type');
         } catch (error) {
+            this._fragment = null;
             this.handleError('处理通知数据失败', error);
         }
+    }
+
+    /** Fragment to the negotiated ATT payload, reserving continuation sequence numbers. */
+    fragmentPacket(arrayBuffer, maxWrite = 20) {
+        const packet = new Uint8Array(arrayBuffer);
+        if (packet.length < 4 || packet.length !== packet[3] + 4 || maxWrite < 7) throw new Error('Invalid outgoing BluFi packet');
+        const frames = [];
+        let remaining = packet.slice(4);
+        let first = true;
+        while (remaining.length + 4 > maxWrite) {
+            const size = Math.min(maxWrite - 6, 253);
+            const frame = new Uint8Array(size + 6);
+            frame.set([packet[0], 0x10, first ? packet[2] : this.getNextSequence(), size + 2,
+                remaining.length & 0xff, remaining.length >> 8]);
+            frame.set(remaining.slice(0, size), 6);
+            frames.push(frame.buffer);
+            remaining = remaining.slice(size);
+            first = false;
+        }
+        const final = new Uint8Array(remaining.length + 4);
+        final.set([packet[0], 0, first ? packet[2] : this.getNextSequence(), remaining.length]);
+        final.set(remaining, 4);
+        frames.push(final.buffer);
+        return frames;
     }
 
     /**
@@ -431,7 +426,7 @@ class BlufiProtocol {
             case Constants.BLUFI_DATA_SUBTYPE.CUSTOM_DATA:
                 try {
                     const text = this.bytesToString(payload);
-                    this.log(`自定义数据: ${text}`);
+                    this.log(`自定义数据长度: ${payload.length}`);
                     if (this.callbacks.onCustomData) {
                         this.callbacks.onCustomData(text, payload);
                     }
@@ -442,9 +437,7 @@ class BlufiProtocol {
 
             default:
                 this.log(`未处理的数据帧子类型: 0x${subtype.toString(16)}`);
-                if (payload.length > 0) {
-                    this.log('载荷数据:', Array.from(payload));
-                }
+
         }
     }
 
@@ -454,28 +447,9 @@ class BlufiProtocol {
      * 处理协商响应
      */
     handleNegotiationResponse(payload) {
-        try {
-
-            if (payload.length >= 3) {
-                const frameCtrl = payload[0];
-                const version = payload[1];
-                const securityMode = payload[2];
-
-                this.log(`协商响应: 帧控制=${frameCtrl}, 版本=${version}, 安全模式=${securityMode}`);
-
-                this.isNegotiated = true;
-
-                if (this.callbacks.onNegotiationComplete) {
-                    this.callbacks.onNegotiationComplete(true);
-                }
-
-                this.log('密钥协商完成');
-            } else {
-                this.log('协商响应数据不完整');
-            }
-        } catch (error) {
-            this.handleError('处理协商响应失败', error);
-        }
+        // Receiving a negotiation packet is not proof that DH/AES succeeded.
+        this.isNegotiated = false;
+        this.handleError('安全协商不可用', new Error('This client does not implement DH/AES negotiation'));
     }
 
     /**
@@ -487,7 +461,7 @@ class BlufiProtocol {
         );
         const limit = Math.min(Number(totalLength) || source.length, source.length);
         const result = [];
-        const seen = {};
+        const seen = Object.create(null);
         let offset = 0;
 
         while (offset < limit) {
@@ -510,7 +484,7 @@ class BlufiProtocol {
             } catch (error) {
                 ssid = String.fromCharCode(...nameData);
             }
-            ssid = ssid.replace(/\0+$/g, '').trim();
+            ssid = ssid.replace(/\0+$/g, '');
             if (ssid && !seen[ssid]) {
                 seen[ssid] = true;
                 result.push({ ssid, rssi });
@@ -536,34 +510,6 @@ class BlufiProtocol {
         }
     }
 
-
-    //判断返回的数据是否加密
-    isDataEnd(fragNum, list) {
-        if (fragNum[7] == "1") { //返回数据加密
-            if (fragNum[6] == "1") {
-                var len = list.length - 2;
-                list = list.slice(0, len);
-            }
-            if (fragNum[3] == "0") { //未分包
-                list = list.slice(4);
-                this.flagEnd = true
-            } else { //分包
-                list = list.slice(6);
-            }
-        } else { //返回数据未加密
-            if (fragNum[6] == "1") {
-                var len = list.length - 2;
-                list = list.slice(0, len);
-            }
-            if (fragNum[3] == "0") { //未分包
-                list = list.slice(4);
-                this.flagEnd = true
-            } else { //分包
-                list = list.slice(6);
-            }
-        }
-        return list;
-    }
 
     /**
      * 处理WiFi状态报告
@@ -599,8 +545,7 @@ class BlufiProtocol {
     }
 
     handleWifiReport(payload, completedata) {
-        this.log('handleWifiReport:', utils.uint8ArrayToHexArray(payload));
-        this.log('completedata:', utils.uint8ArrayToHexArray(completedata));
+        // Reports may contain credential TLVs; do not dump their bytes.
         try {
             let descReport = 'OpMode: ';
             if (payload.length >= 3) {
@@ -792,18 +737,24 @@ class BlufiProtocol {
      * 字符串转字节数组
      */
     stringToBytes(str) {
-        const bytes = new Uint8Array(str.length);
-        for (let i = 0; i < str.length; i++) {
-            bytes[i] = str.charCodeAt(i);
+        const bytes = [];
+        for (const character of String(str)) {
+            let code = character.codePointAt(0);
+            if (code >= 0xd800 && code <= 0xdfff) code = 0xfffd;
+            if (code < 0x80) bytes.push(code);
+            else if (code < 0x800) bytes.push(0xc0 | (code >> 6), 0x80 | (code & 63));
+            else if (code < 0x10000) bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63));
+            else bytes.push(0xf0 | (code >> 18), 0x80 | ((code >> 12) & 63), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63));
         }
-        return bytes;
+        return Uint8Array.from(bytes);
     }
 
-    /**
-     * 字节数组转字符串
-     */
     bytesToString(bytes) {
-        return String.fromCharCode.apply(null, bytes);
+        try {
+            return decodeURIComponent(Array.from(bytes, value => '%' + value.toString(16).padStart(2, '0')).join(''));
+        } catch (error) {
+            return Array.from(bytes, value => String.fromCharCode(value)).join('');
+        }
     }
 
     /**
@@ -867,7 +818,7 @@ class BlufiProtocol {
     log(message, data = null) {
         const timestamp = new Date().toLocaleTimeString();
         const logMessage = `[${timestamp}] ${message}`;
-        console.log(logMessage, data || '');
+        if (this.debugMode) console.log(logMessage, data || '');
         if (this.callbacks.onLog) {
             this.callbacks.onLog(message, data);
         }

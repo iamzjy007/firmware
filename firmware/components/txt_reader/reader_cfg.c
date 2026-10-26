@@ -8,7 +8,10 @@
 #include "reader_cfg.h"
 
 #include <stdio.h>
+#include <errno.h>
+#include <dirent.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 
 #include <esp_log.h>
@@ -88,6 +91,48 @@ void reader_cfg_set_defaults(reader_cfg_t* cfg) {
     cfg->full_every = 10;
     cfg->rotation = 0;
     cfg->offset = 0;
+    cfg->bookmark_schema = READER_BOOKMARK_SCHEMA;
+}
+
+void reader_cfg_set_text_position(reader_cfg_t* cfg, reader_bookmark_kind_t kind, uint32_t offset) {
+    if (!cfg || (kind != READER_BOOKMARK_TXT && kind != READER_BOOKMARK_EPB)) {
+        return;
+    }
+    cfg->offset = offset;
+    cfg->bookmark_schema = READER_BOOKMARK_SCHEMA;
+    cfg->bookmark_kind = kind;
+    cfg->epub_spine = 0;
+    cfg->epub_offset = 0;
+    cfg->bookmark_legacy = false;
+}
+
+void reader_cfg_set_epub_position(reader_cfg_t* cfg, uint32_t spine, uint32_t offset) {
+    if (!cfg) {
+        return;
+    }
+    cfg->bookmark_schema = READER_BOOKMARK_SCHEMA;
+    cfg->bookmark_kind = READER_BOOKMARK_EPUB;
+    cfg->epub_spine = spine;
+    cfg->epub_offset = offset;
+    cfg->offset = 0; /* Do not emit another truncated packed bookmark. */
+    cfg->bookmark_legacy = false;
+}
+
+bool reader_cfg_get_epub_position(const reader_cfg_t* cfg, uint32_t* spine, uint32_t* offset) {
+    if (!cfg || !spine || !offset) {
+        return false;
+    }
+    if (cfg->bookmark_legacy) {
+        *spine = cfg->offset >> 20;
+        *offset = cfg->offset & 0xFFFFFu;
+        return true;
+    }
+    if (cfg->bookmark_schema != READER_BOOKMARK_SCHEMA || cfg->bookmark_kind != READER_BOOKMARK_EPUB) {
+        return false;
+    }
+    *spine = cfg->epub_spine;
+    *offset = cfg->epub_offset;
+    return true;
 }
 
 void reader_cfg_sanitize(reader_cfg_t* cfg) {
@@ -140,7 +185,7 @@ static void cfg_path_global(char* out, size_t n) {
     snprintf(out, n, "%s/defaults.cfg", dir);
 }
 
-static void cfg_path_book(char* out, size_t n, const char* book) {
+static void cfg_path_book_legacy(char* out, size_t n, const char* book) {
     char dir[96];
     ensure_sdr_dir(dir, sizeof(dir));
     char safe[80];
@@ -164,6 +209,84 @@ static void cfg_path_book(char* out, size_t n, const char* book) {
     snprintf(out, n, "%s/%s.cfg", dir, safe);
 }
 
+static void cfg_path_book(char* out, size_t n, const char* book) {
+    char dir[96];
+    ensure_sdr_dir(dir, sizeof(dir));
+    if (!book || !book[0]) {
+        book = "book";
+    }
+    /* Hash every UTF-8 byte, including bytes beyond the display prefix. Fold
+     * ASCII case because FAT filenames are case-insensitive. Keep punctuation
+     * in the hash even when the readable prefix must replace it. */
+    uint32_t hash_lo = 2166136261u;
+    uint32_t hash_hi = 0x9e3779b9u;
+    char prefix[33];
+    size_t j = 0;
+    for (size_t i = 0; book[i]; ++i) {
+        unsigned char c = (unsigned char)book[i];
+        if (c >= 'A' && c <= 'Z') {
+            c = (unsigned char)(c + ('a' - 'A'));
+        }
+        hash_lo = (hash_lo ^ c) * 16777619u;
+        hash_hi ^= c;
+        hash_hi *= 0x85ebca6bu;
+        hash_hi ^= hash_hi >> 13;
+        /* ASCII-only readable prefix avoids splitting a UTF-8 character. */
+        if (j + 1 < sizeof(prefix)) {
+            prefix[j++] = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-'
+                              ? (char)c : '_';
+        }
+    }
+    prefix[j] = 0;
+    snprintf(out, n, "%s/%s-%08lx%08lx.cfg", dir, prefix, (unsigned long)hash_hi, (unsigned long)hash_lo);
+}
+
+static bool legacy_bookmark_unambiguous(const char* book, const char* legacy_path) {
+    if (!book) {
+        return true;
+    }
+    bool lossy = strlen(book) >= 80;
+    for (const unsigned char* p = (const unsigned char*)book; *p; ++p) {
+        lossy = lossy || *p < 0x20 || strchr("/\\:*?\"<>|", *p) != NULL;
+    }
+    if (!lossy) {
+        return true;
+    }
+    /* A legacy truncated/sanitized name does not identify a book uniquely.
+     * Check the directory itself rather than the bounded UI book list. */
+    char books_dir[384];
+    if (!sdcard_fs_books_dir(books_dir, sizeof(books_dir))) {
+        return false;
+    }
+    DIR* dir = opendir(books_dir);
+    if (!dir) {
+        return false;
+    }
+    bool unique = true;
+    struct dirent* entry;
+    for (;;) {
+        errno = 0;
+        entry = readdir(dir);
+        if (!entry) {
+            if (errno != 0) {
+                unique = false;
+            }
+            break;
+        }
+        if (entry->d_name[0] == '.' || strcasecmp(entry->d_name, book) == 0) {
+            continue;
+        }
+        char other[192];
+        cfg_path_book_legacy(other, sizeof(other), entry->d_name);
+        if (strcasecmp(other, legacy_path) == 0) {
+            unique = false;
+            break;
+        }
+    }
+    closedir(dir);
+    return unique;
+}
+
 static bool load_file(const char* path, reader_cfg_t* cfg) {
     storage_txn_recover_path(path);
     FILE* f = fopen(path, "r");
@@ -171,6 +294,7 @@ static bool load_file(const char* path, reader_cfg_t* cfg) {
         return false;
     }
     reader_cfg_set_defaults(cfg);
+    bool have_schema = false;
     char line[96];
     while (fgets(line, sizeof(line), f)) {
         int v = 0;
@@ -201,9 +325,22 @@ static bool load_file(const char* path, reader_cfg_t* cfg) {
             cfg->rotation = v;
         } else if (sscanf(line, "offset=%u", &u) == 1) {
             cfg->offset = (uint32_t)u;
+        } else if (sscanf(line, "bookmark_schema=%u", &u) == 1) {
+            cfg->bookmark_schema = (uint32_t)u;
+            have_schema = true;
+        } else if (sscanf(line, "bookmark_kind=%u", &u) == 1) {
+            cfg->bookmark_kind = (reader_bookmark_kind_t)u;
+        } else if (sscanf(line, "epub_spine=%u", &u) == 1) {
+            cfg->epub_spine = (uint32_t)u;
+        } else if (sscanf(line, "epub_offset=%u", &u) == 1) {
+            cfg->epub_offset = (uint32_t)u;
         }
     }
     fclose(f);
+    cfg->bookmark_legacy = !have_schema || cfg->bookmark_schema < READER_BOOKMARK_SCHEMA;
+    if (!have_schema) {
+        cfg->bookmark_schema = 1;
+    }
     reader_cfg_sanitize(cfg);
     return true;
 }
@@ -238,6 +375,17 @@ static bool save_file(const char* path, const reader_cfg_t* cfg, bool with_offse
             return false;
         }
         used += (size_t)n;
+        if (!cfg->bookmark_legacy) {
+            n = snprintf(data + used, sizeof(data) - used,
+                         "bookmark_schema=%u\nbookmark_kind=%u\nepub_spine=%u\nepub_offset=%u\n",
+                         (unsigned)cfg->bookmark_schema, (unsigned)cfg->bookmark_kind,
+                         (unsigned)cfg->epub_spine, (unsigned)cfg->epub_offset);
+            if (n <= 0 || (size_t)n >= sizeof(data) - used) {
+                storage_txn_abort(txn);
+                return false;
+            }
+            used += (size_t)n;
+        }
     }
     if (!storage_txn_write(txn, data, used) || !storage_txn_commit(txn)) {
         ESP_LOGW(TAG, "atomic save failed %s", path);
@@ -265,6 +413,21 @@ bool reader_cfg_save_global(const reader_cfg_t* cfg) {
 bool reader_cfg_load_book(const char* book_name, reader_cfg_t* cfg) {
     char path[192];
     cfg_path_book(path, sizeof(path), book_name);
+    storage_txn_recover_path(path);
+    struct stat st;
+    if (stat(path, &st) == 0) {
+        /* A present but unreadable new file must not silently revert to an
+         * unrelated stale legacy bookmark. */
+        return load_file(path, cfg);
+    }
+    if (errno != ENOENT) {
+        return false;
+    }
+    cfg_path_book_legacy(path, sizeof(path), book_name);
+    if (!legacy_bookmark_unambiguous(book_name, path)) {
+        ESP_LOGW(TAG, "ambiguous legacy bookmark retained; not automatically imported");
+        return false;
+    }
     return load_file(path, cfg);
 }
 

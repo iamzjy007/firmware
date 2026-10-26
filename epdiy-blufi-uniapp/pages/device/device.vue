@@ -25,7 +25,7 @@
     </view>
 
     <view class="actions">
-      <button size="mini" @click="connectBlueTooth" :disabled="connected">重连</button>
+      <button size="mini" @click="connectBlueTooth" :disabled="connected || bleConnecting">重连</button>
       <button size="mini" @click="sendCommandGetStatus" :disabled="!ready">查询WiFi</button>
       <button size="mini" type="primary" @click="openNetConfig" :disabled="!ready">配网</button>
       <button size="mini" @click="goBooks" :disabled="!deviceIp">书单</button>
@@ -61,10 +61,12 @@
 <script>
 const BlufiProtocol = require('../../blufi/blufi.js')
 const Constants = require('../../blufi/constants.js')
+const { BleSession } = require('../../blufi/session.js')
 
 const STORAGE_IP = 'epdiy_device_ip'
 const STORAGE_DEVICE = 'epdiy_device_ble'
 const STORAGE_TOKEN = 'epdiy_device_token'
+const STORAGE_AUTH = 'epdiy_device_auth'
 
 const WIFI_STATE_MAP = {
   0: '已连接并拿到 IP（成功）',
@@ -79,6 +81,7 @@ export default {
       deviceId: '',
       name: '',
       connected: false,
+      bleConnecting: false,
       writeReady: false,
       notifyReady: false,
       hint: '正在连接…',
@@ -110,22 +113,56 @@ export default {
     }
   },
   onLoad(options) {
+    this._active = true
+    this._pageEpoch = 1
+    this._timers = new Set()
+    this._scanGeneration = 0
     this.deviceId = options.deviceId || ''
-    this.name = decodeURIComponent(options.name || '')
+    try { this.name = decodeURIComponent(options.name || '') } catch (e) { this.name = '' }
     this.forceProv = options.forceProv === '1' || options.forceProv === 'true'
     try {
       uni.setStorageSync(STORAGE_DEVICE, { deviceId: this.deviceId, name: this.name })
     } catch (e) {}
     // BLE 设备页只接受本次连接实时上报的 IP，避免把上次缓存误报成当前状态。
     this.deviceIp = ''
-    this.getBlufiInstance()
     this.createBLEConnection(this.deviceId)
   },
-  onUnload() {
-    this.clearPoll()
-    this.closeBLEConnection()
+  onShow() {
+    if (this._active) return
+    this._active = true
+    this.createBLEConnection(this.deviceId)
   },
+  onHide() { this.releaseSession() },
+  onUnload() { this.releaseSession() },
   methods: {
+    releaseSession() {
+      this._active = false
+      this._pageEpoch++
+      this.clearPoll()
+      for (const timer of this._timers || []) clearTimeout(timer)
+      if (this._timers) this._timers.clear()
+      if (this._pairTask && this._pairTask.abort) this._pairTask.abort()
+      this._pairTask = null
+      this.connected = this.writeReady = this.notifyReady = this.bleConnecting = false
+      if (this._cancelPair) this._cancelPair()
+      if (this._session) this._session.dispose()
+      this._session = null
+      this.connectingAp = false
+      this._scanPending = false
+      this._scanGeneration++
+      this._statusPending = false
+      this.password = ''
+      uni.hideLoading()
+    },
+    later(callback, delay) {
+      const epoch = this._pageEpoch
+      const timer = setTimeout(() => {
+        this._timers.delete(timer)
+        if (this._active && epoch === this._pageEpoch) callback()
+      }, delay)
+      this._timers.add(timer)
+      return timer
+    },
     addLog(text, kind) {
       const logs = this.logs.slice()
       logs.push({ text, kind: kind || 'info' })
@@ -156,23 +193,39 @@ export default {
       try { uni.setStorageSync(STORAGE_IP, ip) } catch (e) {}
     },
     async pairDevice(ip) {
-      if (!ip) return false
+      if (!ip || !this._active) return false
+      const epoch = this._pageEpoch
+      const deviceId = this.deviceId
       try {
         const response = await new Promise((resolve, reject) => {
-          uni.request({
-            url: `http://${ip}/api/pair`,
-            timeout: 5000,
-            success: resolve,
-            fail: reject
-          })
+          let settled = false
+          const finish = (error, value) => {
+            if (settled) return
+            settled = true
+            clearTimeout(timer)
+            this._cancelPair = null
+            if (error) reject(error)
+            else resolve(value)
+          }
+          const timer = setTimeout(() => {
+            if (this._pairTask && this._pairTask.abort) this._pairTask.abort()
+            finish(new Error('Pair request timed out'))
+          }, 5500)
+          this._cancelPair = () => finish(new Error('Pair request cancelled'))
+          this._pairTask = uni.request({ url: 'http://' + ip + '/api/pair', timeout: 5000,
+            success: value => finish(null, value), fail: error => finish(error) })
         })
-        if (response.statusCode === 200 && response.data && response.data.token) {
+        if (!this._active || epoch !== this._pageEpoch || ip !== this.deviceIp) return false
+        if (response.statusCode === 200 && response.data && typeof response.data.token === 'string' && response.data.token) {
+          uni.setStorageSync(STORAGE_AUTH, { deviceId, ip, token: response.data.token })
           uni.setStorageSync(STORAGE_TOKEN, response.data.token)
           this.addLog('设备授权已保存', 'recv')
           return true
         }
       } catch (e) {
-        this.addLog('设备授权暂未取得: ' + (e.errMsg || e.message || e), 'info')
+        if (this._active && epoch === this._pageEpoch) this.addLog('设备授权暂未取得，请在阅读器开启配网后重试', 'info')
+      } finally {
+        if (epoch === this._pageEpoch) this._pairTask = null
       }
       return false
     },
@@ -186,14 +239,24 @@ export default {
       })
     },
     async maybeEnterBooks() {
-      if (this._autoNavigated || !this.deviceIp) return
+      if (!this._active || this._autoNavigated || !this.deviceIp) return
       this._autoNavigated = true
-      this.hint = `已检测到 IP ${this.deviceIp}，正在绑定设备…`
-      await this.pairDevice(this.deviceIp)
-      this.hint = `已检测到 IP ${this.deviceIp}，进入书单…`
-      setTimeout(() => this.goBooks(), 500)
+      const epoch = this._pageEpoch
+      const ip = this.deviceIp
+      this.hint = '已检测到 IP ' + ip + '，正在绑定设备…'
+      const paired = await this.pairDevice(ip)
+      if (!this._active || epoch !== this._pageEpoch) return
+      if (!paired) {
+        this._autoNavigated = false
+        this.hint = '已连 Wi-Fi，但设备授权未取得；请在阅读器开启配网后重试'
+        return
+      }
+      this.hint = '已检测到 IP ' + ip + '，进入书单…'
+      this.later(() => this.goBooks(), 500)
     },
     markSuccess(ssid, ip) {
+      if (!this._active || (this.connectingAp && this.successSsid && ssid && ssid !== this.successSsid)) return
+      const duplicate = this.provSuccess && this.deviceIp === ip
       this.clearPoll()
       this.connectingAp = false
       this.showNetConfigModal = false
@@ -205,7 +268,7 @@ export default {
       this.wifiStateText = this.explainWifiStatus(0)
       this.hint = ip ? `配网成功，IP ${ip}` : '配网成功'
       this.addLog(`配网成功 SSID=${this.successSsid || '-'} IP=${this.deviceIp || '-'}`, 'recv')
-      uni.showToast({ title: '配网成功', icon: 'success', duration: 2000 })
+      if (!duplicate) uni.showToast({ title: '配网成功', icon: 'success', duration: 2000 })
       if (this.deviceIp) {
         this.maybeEnterBooks()
       }
@@ -216,15 +279,19 @@ export default {
         this.addLog('BluFi 版本: ' + v, 'recv')
       })
       this.blufi.setCallback('onWifiListReceived', (list) => {
+        if (!this._active || !this._scanPending) return
+        this._scanPending = false
         uni.hideLoading()
         this.addLog('收到 WiFi 列表: ' + list.length + ' 个', 'recv')
         this.wifiList = (list || []).map(item => ({ ...item, ssidRssi: item.ssid }))
-        if (this.wifiList.length > 0) {
+        if (this.wifiList.length > 0 && !this.ssid) {
           this.selectedWifiIndex = 0
           this.ssid = this.wifiList[0].ssid
         }
       })
       this.blufi.setCallback('onWifiStatusChanged', (st) => {
+        if (!this._active || (this.connectingAp && !this._session.credentialsSent)) return
+        if (this.connectingAp && st.staSsid && st.staSsid !== this.successSsid) return
         const code = Number(
           st && (st.staConnStatus != null ? st.staConnStatus : (st.conn != null ? st.conn : st.status))
         )
@@ -260,10 +327,11 @@ export default {
         }
       })
       this.blufi.setCallback('onCustomData', (text) => {
+        if (!this._active || (this.connectingAp && !this._session.credentialsSent)) return
         const ip = this._ipFromText(String(text || '').match(/OK\s*IP=([0-9.]+)/i) ? text : '')
         if (!ip) return
         if (this.deviceIp === ip && this._autoNavigated) return
-        this.addLog('设备消息: ' + text, 'recv')
+        this.addLog('收到设备 IP', 'recv')
         this.markSuccess(this.ssid || this.successSsid, ip)
       })
       this.blufi.setCallback('onNegotiationComplete', () => {
@@ -273,122 +341,72 @@ export default {
     connectBlueTooth() {
       this.createBLEConnection(this.deviceId)
     },
-    createBLEConnection(deviceId) {
-      this.addLog('开始连接: ' + deviceId, 'info')
+    async createBLEConnection(deviceId) {
+      if (!this._active) return
+      const epoch = this._pageEpoch
+      if (!this._session) {
+        this.getBlufiInstance()
+        this._session = new BleSession(uni, this.blufi, {
+          onState: state => {
+            if (!this._active) return
+            this.connected = state.ready
+            this.writeReady = state.ready
+            this.notifyReady = state.ready
+            this.bleConnecting = state.connecting
+          },
+          onDisconnected: () => {
+            if (!this._active) return
+            this.clearPoll()
+            this.connectingAp = false
+            this._scanPending = false
+            uni.hideLoading()
+            if (!this.provSuccess) this.hint = '连接已断开，请重连后重试'
+          }
+        })
+      }
+      if (this.bleConnecting || this.ready) return
+      this.deviceIp = ''
+      this.provSuccess = false
+      this._autoNavigated = false
+      this._lastWifiCode = -1
       this.hint = '连接中…'
-      uni.createBLEConnection({
-        deviceId,
-        success: () => {
-          uni.setBLEMTU({ deviceId, mtu: 240 }).catch(() => {})
-          this.addLog('连接成功，查找 BluFi 服务…', 'info')
-          this.getBLEDeviceServices(deviceId)
-        },
-        fail: (res) => {
-          this.addLog('连接失败: ' + (res.errMsg || ''), 'info')
-          this.hint = '连接失败'
-          uni.showToast({ title: '连接失败', icon: 'none' })
+      try {
+        await this._session.connect(deviceId)
+        if (!this._active || epoch !== this._pageEpoch) return
+        this.hint = '已连接，正在检测配网状态…'
+        if (this.forceProv) this.openNetConfig()
+        else {
+          this.sendCommandGetStatus()
+          this.startStatusPoll()
         }
-      })
-      uni.onBLEConnectionStateChange((res) => {
-        this.connected = !!res.connected
-        if (!res.connected) {
-          if (this.blufi) this.blufi.onBlufiConnectionStateChange(false)
-          this.writeReady = false
-          this.notifyReady = false
-          if (!this.provSuccess) this.hint = '连接已断开'
-          this.addLog('连接已断开', 'info')
-          this.clearPoll()
-        }
-      })
+      } catch (error) {
+        if (!this._active || epoch !== this._pageEpoch) return
+        this.hint = '连接失败，请重试'
+        this.addLog(error.message || 'BLE 连接失败', 'info')
+      }
     },
     closeBLEConnection() {
-      if (!this.deviceId) return
-      uni.closeBLEConnection({ deviceId: this.deviceId })
-      this.connected = false
-    },
-    getBLEDeviceServices(deviceId) {
-      uni.getBLEDeviceServices({
-        deviceId,
-        success: (res) => {
-          const target = (res.services || []).find(s =>
-            (s.uuid || '').toUpperCase().indexOf('FFFF') >= 0
-          )
-          if (!target) {
-            this.addLog('未找到 BluFi 服务 UUID FFFF', 'info')
-            this.hint = '非 BluFi 设备'
-            return
-          }
-          this.addLog('找到服务: ' + target.uuid, 'info')
-          this.getBLEDeviceCharacteristics(deviceId, target.uuid)
-        },
-        fail: (res) => this.addLog('获取服务失败: ' + (res.errMsg || ''), 'info')
-      })
-    },
-    getBLEDeviceCharacteristics(deviceId, serviceId) {
-      this._serviceId = serviceId
-      uni.getBLEDeviceCharacteristics({
-        deviceId,
-        serviceId,
-        success: (res) => {
-          const chars = res.characteristics || []
-          const writeChar = chars.find(c => (c.uuid || '').toUpperCase().indexOf('FF01') >= 0)
-          const notifyChar = chars.find(c => (c.uuid || '').toUpperCase().indexOf('FF02') >= 0)
-          if (writeChar) {
-            this._writeCharId = writeChar.uuid
-            this.writeReady = true
-            this.addLog('写通道就绪 FF01', 'info')
-          }
-          if (notifyChar) {
-            this._notifyCharId = notifyChar.uuid
-            this.notifyReady = true
-            this.notifyBLECharacteristicValueChange(true)
-          }
-        },
-        fail: (res) => this.addLog('获取特征失败: ' + (res.errMsg || ''), 'info')
-      })
-    },
-    notifyBLECharacteristicValueChange(enable) {
-      if (!this._notifyCharId) return
-      uni.notifyBLECharacteristicValueChange({
-        state: !!enable,
-        deviceId: this.deviceId,
-        serviceId: this._serviceId,
-        characteristicId: this._notifyCharId,
-        success: () => {
-          this.addLog(enable ? '通知已开启' : '通知已关闭', 'info')
-          if (enable) {
-            this.initValueChangeListener()
-            this.connected = true
-            this.hint = '已连接，正在检测配网状态…'
-            if (this.blufi) this.blufi.onBlufiConnectionStateChange(true)
-            setTimeout(() => {
-              if (this.forceProv) {
-                this.openNetConfig()
-                return
-              }
-              this.sendCommandGetStatus()
-            }, 300)
-          }
-        },
-        fail: (res) => this.addLog('Notify 失败: ' + (res.errMsg || ''), 'info')
-      })
-    },
-    initValueChangeListener() {
-      if (this._isListening) return
-      this._isListening = true
-      uni.onBLECharacteristicValueChange((res) => {
-        if ((res.characteristicId || '').toUpperCase().indexOf('FF02') >= 0 && this.blufi) {
-          this.blufi.handleNotification(res.value)
-        }
-      })
+      if (this._session) this._session.disconnect()
     },
     openNetConfig() {
+      if (!this.ready || this.connectingAp) return
       this.forceProv = true
       this.showNetConfigModal = true
       this.sendCommandScanWiFiList()
     },
     onCancelNetConfig() {
       this.showNetConfigModal = false
+      this._pageEpoch++
+      this.password = ''
+      this.clearPoll()
+      this._scanPending = false
+      this._scanGeneration++
+      uni.hideLoading()
+      if (this._session && (this.connectingAp || this._session.provisioning)) {
+        this._session.disconnect()
+        this.connectingAp = false
+        this.hint = '配网操作已取消，请重连后重试'
+      }
     },
     onRefreshWifiList() {
       this.sendCommandScanWiFiList()
@@ -400,72 +418,86 @@ export default {
     },
     startStatusPoll() {
       this.clearPoll()
+      const epoch = this._pageEpoch
       this._pollLeft = 20
-      this._pollLogged = false
-      this._pollTimer = setInterval(() => {
-        if (!this.ready || this.deviceIp) {
+      this._pollTimer = setInterval(async () => {
+        if (!this._active || epoch !== this._pageEpoch || !this.ready || this.deviceIp) {
           this.clearPoll()
-          if (this.deviceIp) this.maybeEnterBooks()
           return
         }
-        this._pollLeft -= 1
-        this._sendBuffer(this.blufi.getBlufiBuildPacketGetWiFiStatus(), this._pollLogged ? '' : '查询 WiFi 状态')
-        this._pollLogged = true
-        if (this._pollLeft <= 0) {
+        if (this._statusPending) return
+        this._pollLeft--
+        await this.sendCommandGetStatus()
+        if (this._pollLeft <= 0 && epoch === this._pageEpoch && !this.deviceIp) {
           this.clearPoll()
-          if (!this.deviceIp) {
-            this.connectingAp = false
-            this.hint = '暂未拿到 IP。可再点「查询WiFi」'
-          }
+          this.connectingAp = false
+          this.hint = '暂未拿到 IP，可手动查询或重新配网'
         }
       }, 1500)
     },
-    onConfirmNetConfig() {
-      const ssid = (this.ssid || '').trim()
-      if (!ssid) {
-        uni.showToast({ title: 'SSID 不能为空', icon: 'none' })
+    async onConfirmNetConfig() {
+      if (!this.ready || this.connectingAp) return
+      // Spaces are valid SSID bytes; validate UTF-8 length without trimming.
+      const ssid = this.ssid || ''
+      const password = this.password || ''
+      if (!ssid || this.blufi.stringToBytes(ssid).length > 32 || this.blufi.stringToBytes(password).length > 64) {
+        uni.showToast({ title: 'SSID或密码字节长度不正确', icon: 'none' })
         return
       }
-      const password = this.password || ''
+      const epoch = this._pageEpoch
+      this.clearPoll()
+      this.deviceIp = ''
       this.connectingAp = true
       this.provSuccess = false
       this.successSsid = ssid
       this._autoNavigated = false
-      this._sendBuffer(this.blufi.getBlufiBuildPacketSetOpModeSTA(), '设置 STA 模式')
-      setTimeout(() => {
-        this._sendBuffer(this.blufi.getBlufiBuildPacketSetSSID(ssid), '发送 SSID=' + ssid)
-      }, 120)
-      setTimeout(() => {
-        this._sendBuffer(this.blufi.getBlufiBuildPacketSetPassword(password), '发送密码')
-      }, 240)
-      setTimeout(() => {
-        this._sendBuffer(this.blufi.getBlufiBuildPacketSetConnectAP(), '请求连接 AP')
-        this.hint = '正在连接路由器（请等状态变为0=成功）…'
+      this.hint = '正在发送配网信息…'
+      try {
+        await this._session.provision(ssid, password)
+        if (!this._active || epoch !== this._pageEpoch) return
+        this.password = ''
+        if (this.provSuccess && this.deviceIp) return
+        this.hint = '正在连接路由器，请稍候…'
         this.startStatusPoll()
-      }, 360)
+      } catch (error) {
+        if (!this._active || epoch !== this._pageEpoch) return
+        this.connectingAp = false
+        this.hint = '配网信息发送失败，请重连后重试'
+        this.addLog('配网发送中止', 'info')
+      }
     },
-    sendCommandGetStatus() {
-      if (!this.ready) return
-      this._sendBuffer(this.blufi.getBlufiBuildPacketGetWiFiStatus(), '查询 WiFi 状态')
+    async sendCommandGetStatus() {
+      if (!this.ready || this._statusPending || this._session.provisioning) return false
+      this._statusPending = true
+      try { return await this._sendBuffer(() => this.blufi.getBlufiBuildPacketGetWiFiStatus()) }
+      finally { this._statusPending = false }
     },
-    sendCommandScanWiFiList() {
-      if (!this.ready) return
+    async sendCommandScanWiFiList() {
+      if (!this.ready || this._scanPending || this._session.provisioning) return
+      this._scanPending = true
+      const generation = ++this._scanGeneration
       uni.showLoading({ title: '扫描中…' })
-      this._sendBuffer(this.blufi.getBlufiBuildPacketGetScanWiFiList(), '扫描周边 WiFi')
-      setTimeout(() => uni.hideLoading(), 1000)
+      const epoch = this._pageEpoch
+      const sent = await this._sendBuffer(() => this.blufi.getBlufiBuildPacketGetScanWiFiList(), '扫描周边 WiFi')
+      if (!this._active || epoch !== this._pageEpoch) return
+      if (!sent) this._scanPending = false
+      this.later(() => {
+        if (generation !== this._scanGeneration) return
+        this._scanPending = false
+        uni.hideLoading()
+      }, sent ? 12000 : 0)
     },
-    _sendBuffer(buffer, logMsg) {
+    async _sendBuffer(buildPacket, logMsg) {
+      if (!this.ready || !this._active) return false
+      const epoch = this._pageEpoch
       if (logMsg) this.addLog(logMsg, 'send')
-      uni.writeBLECharacteristicValue({
-        deviceId: this.deviceId,
-        serviceId: this._serviceId,
-        characteristicId: this._writeCharId,
-        value: buffer,
-        fail: (res) => {
-          this.addLog('发送失败: ' + (res.errMsg || ''), 'info')
-          uni.showToast({ title: '发送失败', icon: 'none' })
-        }
-      })
+      try {
+        await this._session.send(buildPacket)
+        return true
+      } catch (error) {
+        if (this._active && epoch === this._pageEpoch) this.addLog('发送失败，请重连后重试', 'info')
+        return false
+      }
     }
   }
 }

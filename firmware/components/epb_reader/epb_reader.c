@@ -8,6 +8,9 @@
 
 #include <esp_heap_caps.h>
 #include <esp_log.h>
+#include <esp_timer.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 #include <mbedtls/sha256.h>
 
 #include "storage_txn.h"
@@ -54,6 +57,11 @@ struct epb_book {
     epb_chapter_t* chapters;
     uint32_t chapter_count;
     char cache_path[EPB_CACHE_PATH_MAX];
+    epb_progress_fn progress;
+    void* progress_user;
+    int64_t progress_at;
+    bool cache_use;
+    bool cancelled;
 };
 
 typedef struct {
@@ -75,6 +83,26 @@ static char s_error[96];
 static bool fail(const char* message) {
     snprintf(s_error, sizeof(s_error), "%s", message ? message : "EPB error");
     return false;
+}
+
+static bool open_progress(
+    epb_book_t* book, epb_open_phase_t phase, uint64_t completed, uint64_t total, bool force
+) {
+    if (book->cancelled) {
+        return false;
+    }
+    int64_t now = esp_timer_get_time();
+    if (!force && now - book->progress_at < 20000) {
+        return true;
+    }
+    book->progress_at = now;
+    if (book->progress && !book->progress(book->progress_user, phase, completed, total)) {
+        book->cancelled = true;
+        return fail("EPB open cancelled");
+    }
+    /* Give idle, UI and radio work an opportunity even for CPU-heavy CRCs. */
+    vTaskDelay(1);
+    return true;
 }
 
 const char* epb_last_error(void) {
@@ -209,6 +237,9 @@ static bool count_scalars(const uint8_t* data, size_t length, uint32_t* count) {
 }
 
 static bool verify_package(epb_book_t* book) {
+    if (!open_progress(book, EPB_OPEN_PHASE_VERIFY, 0, book->file_size, true)) {
+        return false;
+    }
     uint8_t* buffer = heap_caps_malloc(EPB_VERIFY_BUFFER_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!buffer) {
         return fail("EPB verify buffer allocation failed");
@@ -254,6 +285,11 @@ static bool verify_package(epb_book_t* book) {
             }
         }
         position += wanted;
+        if (!open_progress(book, EPB_OPEN_PHASE_VERIFY, position, book->file_size, false)) {
+            mbedtls_sha256_free(&context);
+            free(buffer);
+            return false;
+        }
     }
     int result = mbedtls_sha256_finish(&context, digest);
     mbedtls_sha256_free(&context);
@@ -266,7 +302,7 @@ static bool verify_package(epb_book_t* book) {
             return fail("section CRC mismatch");
         }
     }
-    return true;
+    return open_progress(book, EPB_OPEN_PHASE_VERIFY, book->file_size, book->file_size, true);
 }
 
 static bool parse_header(epb_book_t* book) {
@@ -384,6 +420,10 @@ static bool load_chapters(epb_book_t* book) {
     uint32_t next_paragraph = 0;
     uint64_t next_scalar = 0;
     for (uint32_t i = 0; i < book->chapter_count; i++) {
+        if (!open_progress(book, EPB_OPEN_PHASE_VERIFY, 0, book->file_size, false)) {
+            free(records);
+            return false;
+        }
         const uint8_t* record = records + (size_t)i * 32u;
         epb_chapter_t* chapter = &book->chapters[i];
         chapter->first_paragraph = u32(record);
@@ -451,6 +491,10 @@ static bool restore_cached_chapters(epb_book_t* book) {
     }
     bool ok = true;
     for (uint32_t i = 0; ok && i < book->chapter_count; i++) {
+        if (!open_progress(book, EPB_OPEN_PHASE_VERIFY, 0, book->file_size, false)) {
+            ok = false;
+            break;
+        }
         epb_chapter_t* chapter = &book->chapters[i];
         uint8_t record[32];
         if (!read_at(
@@ -603,8 +647,17 @@ static bool write_bytes(storage_txn_t* transaction, const void* data, size_t len
 }
 
 static void title_finish(char* title, size_t* length) {
-    while (*length > 0 && (((uint8_t)title[*length - 1] & 0xC0u) == 0x80u)) {
-        (*length)--;
+    /* Keep complete trailing codepoints; remove only a truncated sequence. */
+    if (*length > 0) {
+        size_t start = *length - 1;
+        while (start > 0 && (((uint8_t)title[start] & 0xC0u) == 0x80u)) {
+            start--;
+        }
+        uint8_t first = (uint8_t)title[start];
+        size_t width = first < 0x80u ? 1u : (first < 0xE0u ? 2u : (first < 0xF0u ? 3u : 4u));
+        if (*length - start < width) {
+            *length = start;
+        }
     }
     while (*length > 0 && (title[*length - 1] == '\n' || title[*length - 1] == '\t' || title[*length - 1] == ' ')) {
         (*length)--;
@@ -616,6 +669,9 @@ static bool materialize(epb_book_t* book, uint32_t* cache_size) {
     const epb_section_t* paragraphs = section(book, "PARA");
     const epb_section_t* blocks = section(book, "BTBL");
     const epb_section_t* data = section(book, "TDAT");
+    if (!open_progress(book, EPB_OPEN_PHASE_MATERIALIZE, 0, paragraphs->count, true)) {
+        return false;
+    }
     storage_txn_t* transaction = storage_txn_begin(book->cache_path);
     if (!transaction) {
         return fail("cannot create EPB text cache");
@@ -643,6 +699,10 @@ static bool materialize(epb_book_t* book, uint32_t* cache_size) {
     uint32_t batch_count = 0;
     bool ok = true;
     for (uint32_t paragraph_index = 0; ok && paragraph_index < paragraphs->count; paragraph_index++) {
+        if (!open_progress(book, EPB_OPEN_PHASE_MATERIALIZE, paragraph_index, paragraphs->count, false)) {
+            ok = false;
+            break;
+        }
         if (paragraph_index < batch_first || paragraph_index >= batch_first + batch_count) {
             batch_first = paragraph_index;
             uint32_t remaining_records = paragraphs->count - paragraph_index;
@@ -686,6 +746,10 @@ static bool materialize(epb_book_t* book, uint32_t* cache_size) {
         size_t title_length = 0;
         bool capture_title = paragraph_index == book->chapters[chapter].title_paragraph;
         while (ok && remaining > 0) {
+            if (!open_progress(book, EPB_OPEN_PHASE_MATERIALIZE, paragraph_index, paragraphs->count, false)) {
+                ok = false;
+                break;
+            }
             if (stream.raw_pos == stream.raw_len && !stream_load_block(&stream)) {
                 ok = false;
                 break;
@@ -709,7 +773,10 @@ static bool materialize(epb_book_t* book, uint32_t* cache_size) {
             stream.byte_pos += copied;
             remaining -= copied;
         }
-        if (!ok || paragraph_scalars != scalar_length) {
+        if (!ok) {
+            break;
+        }
+        if (paragraph_scalars != scalar_length) {
             ok = false;
             fail("EPB paragraph scalar mismatch");
             break;
@@ -731,6 +798,9 @@ static bool materialize(epb_book_t* book, uint32_t* cache_size) {
     }
     free(paragraph_records);
     free(stream.raw);
+    if (ok) {
+        ok = open_progress(book, EPB_OPEN_PHASE_MATERIALIZE, paragraphs->count, paragraphs->count, true);
+    }
     if (!ok) {
         storage_txn_abort(transaction);
         return false;
@@ -746,13 +816,21 @@ static bool materialize(epb_book_t* book, uint32_t* cache_size) {
     return true;
 }
 
-epb_book_t* epb_open(const char* path) {
+epb_book_t* epb_open_ex(const char* path, epb_progress_fn progress, void* user) {
     snprintf(s_error, sizeof(s_error), "OK");
     epb_book_t* book = calloc(1, sizeof(*book));
     if (!book) {
         fail("EPB book allocation failed");
         return NULL;
     }
+    book->progress = progress;
+    book->progress_user = user;
+    if (!storage_cache_use_acquire()) {
+        fail("EPB cache maintenance busy");
+        epb_close(book);
+        return NULL;
+    }
+    book->cache_use = true;
     book->file = fopen(path, "rb");
     if (!book->file || fseek(book->file, 0, SEEK_END) != 0) {
         fail("cannot open EPB file");
@@ -766,6 +844,10 @@ epb_book_t* epb_open(const char* path) {
         return NULL;
     }
     book->file_size = (uint64_t)size;
+    if (!open_progress(book, EPB_OPEN_PHASE_VERIFY, 0, book->file_size, true)) {
+        epb_close(book);
+        return NULL;
+    }
     uint32_t cache_size = 0;
     if (!parse_header(book) || !parse_directory(book) || !load_chapters(book) || !set_cache_path(book) ||
         (!validated_cache_available(book, path) &&
@@ -777,9 +859,17 @@ epb_book_t* epb_open(const char* path) {
     if (cache_size > 0) {
         write_cache_marker(book, path, cache_size);
     }
+    if (cache_size == 0 && !open_progress(book, EPB_OPEN_PHASE_VERIFY, book->file_size, book->file_size, true)) {
+        epb_close(book);
+        return NULL;
+    }
     fclose(book->file);
     book->file = NULL;
     return book;
+}
+
+epb_book_t* epb_open(const char* path) {
+    return epb_open_ex(path, NULL, NULL);
 }
 
 void epb_close(epb_book_t* book) {
@@ -790,6 +880,9 @@ void epb_close(epb_book_t* book) {
         fclose(book->file);
     }
     free(book->chapters);
+    if (book->cache_use) {
+        storage_cache_use_release();
+    }
     free(book);
 }
 

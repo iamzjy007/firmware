@@ -18,18 +18,33 @@ static portMUX_TYPE s_txn_lock = portMUX_INITIALIZER_UNLOCKED;
 static uint32_t s_active_transactions;
 static bool s_publication_maintenance;
 
-static void transaction_acquire(void) {
-    for (;;) {
-        taskENTER_CRITICAL(&s_txn_lock);
-        if (!s_publication_maintenance) {
-            s_active_transactions++;
-            taskEXIT_CRITICAL(&s_txn_lock);
-            return;
-        }
-        taskEXIT_CRITICAL(&s_txn_lock);
-        vTaskDelay(1);
-    }
+static uint32_t s_cache_users;
+
+bool storage_cache_use_acquire(void) {
+    taskENTER_CRITICAL(&s_txn_lock);
+    bool allowed = !s_publication_maintenance && s_cache_users < UINT32_MAX;
+    if (allowed) s_cache_users++;
+    taskEXIT_CRITICAL(&s_txn_lock);
+    return allowed;
 }
+
+void storage_cache_use_release(void) {
+    taskENTER_CRITICAL(&s_txn_lock);
+    if (s_cache_users > 0) s_cache_users--;
+    taskEXIT_CRITICAL(&s_txn_lock);
+}
+
+/* A transaction owns the fixed .tmp/.bak names until commit/abort. Reject
+ * concurrent writers rather than removing another writer's live temp file. */
+static bool transaction_acquire(void) {
+    taskENTER_CRITICAL(&s_txn_lock);
+    bool allowed = !s_publication_maintenance && s_active_transactions == 0;
+    if (allowed) s_active_transactions++;
+    taskEXIT_CRITICAL(&s_txn_lock);
+    return allowed;
+}
+
+static bool recover_path_unlocked(const char* final_path);
 
 static void transaction_release(void) {
     taskENTER_CRITICAL(&s_txn_lock);
@@ -94,7 +109,7 @@ static void recover_tree(const char* dir_path, int depth, uint32_t* recovered) {
             continue;
         }
         path[strlen(path) - strlen(suffix)] = 0;
-        if (storage_txn_recover_path(path) && recovered) {
+        if (recover_path_unlocked(path) && recovered) {
             (*recovered)++;
         }
     }
@@ -132,7 +147,7 @@ static void scan_cache(const char* dir_path, int depth, cache_scan_t* scan) {
         }
         if (S_ISDIR(st.st_mode)) {
             scan_cache(path, depth + 1, scan);
-        } else if (S_ISREG(st.st_mode)) {
+        } else if (S_ISREG(st.st_mode) && !has_suffix(path, ".tmp") && !has_suffix(path, ".bak")) {
             scan->total += (uint64_t)st.st_size;
             if (!scan->oldest_path[0] || st.st_mtime < scan->oldest_mtime) {
                 scan->oldest_mtime = st.st_mtime;
@@ -154,11 +169,16 @@ bool storage_txn_maintain(
     uint32_t evicted_count = 0;
     bool recover_publications = false;
     taskENTER_CRITICAL(&s_txn_lock);
-    if (s_active_transactions == 0 && !s_publication_maintenance) {
+    if (s_active_transactions == 0 && s_cache_users == 0 && !s_publication_maintenance) {
         s_publication_maintenance = true;
         recover_publications = true;
     }
     taskEXIT_CRITICAL(&s_txn_lock);
+    if (!recover_publications) {
+        if (recovered) *recovered = 0;
+        if (evicted) *evicted = 0;
+        return true; /* Active users win; next maintenance can retry. */
+    }
     if (recover_publications) {
         char publication_root[STORAGE_TXN_PATH_MAX];
         int publication_written = snprintf(publication_root, sizeof(publication_root), "%s/books", mount_path);
@@ -169,13 +189,16 @@ bool storage_txn_maintain(
         if (publication_written > 0 && (size_t)publication_written < sizeof(publication_root)) {
             recover_tree(publication_root, 0, &recovered_count);
         }
-        taskENTER_CRITICAL(&s_txn_lock);
-        s_publication_maintenance = false;
-        taskEXIT_CRITICAL(&s_txn_lock);
     }
 
     char cache_root[STORAGE_TXN_PATH_MAX];
     int written = snprintf(cache_root, sizeof(cache_root), "%s/.epdiy", mount_path);
+    if (written > 0 && (size_t)written < sizeof(cache_root)) {
+        /* No reader/transaction can enter while maintenance owns the gate.
+         * Recover abandoned cache publications too, so crash leftovers cannot
+         * accumulate forever merely because quota eviction excludes .tmp/.bak. */
+        recover_tree(cache_root, 0, &recovered_count);
+    }
     if (written > 0 && (size_t)written < sizeof(cache_root) && cache_quota_bytes > 0) {
         for (;;) {
             cache_scan_t scan = { .oldest_mtime = (time_t)LLONG_MAX };
@@ -190,6 +213,9 @@ bool storage_txn_maintain(
             evicted_count++;
         }
     }
+    taskENTER_CRITICAL(&s_txn_lock);
+    s_publication_maintenance = false;
+    taskEXIT_CRITICAL(&s_txn_lock);
     if (recovered) {
         *recovered = recovered_count;
     }
@@ -218,7 +244,7 @@ static bool make_paths(
     return tn > 0 && (size_t)tn < temp_size && bn > 0 && (size_t)bn < backup_size;
 }
 
-bool storage_txn_recover_path(const char* final_path) {
+static bool recover_path_unlocked(const char* final_path) {
     char temp_path[STORAGE_TXN_PATH_MAX];
     char backup_path[STORAGE_TXN_PATH_MAX];
     if (!make_paths(final_path, temp_path, sizeof(temp_path), backup_path, sizeof(backup_path))) {
@@ -245,13 +271,20 @@ bool storage_txn_recover_path(const char* final_path) {
     return true;
 }
 
+bool storage_txn_recover_path(const char* final_path) {
+    if (!transaction_acquire()) return false;
+    bool ok = recover_path_unlocked(final_path);
+    transaction_release();
+    return ok;
+}
+
 storage_txn_t* storage_txn_begin(const char* final_path) {
     storage_txn_t* txn = calloc(1, sizeof(*txn));
     if (!txn) {
         return NULL;
     }
     int n = snprintf(txn->final_path, sizeof(txn->final_path), "%s", final_path ? final_path : "");
-    transaction_acquire();
+    if (!transaction_acquire()) { free(txn); return NULL; }
     if (n <= 0 || (size_t)n >= sizeof(txn->final_path) ||
         !make_paths(
             txn->final_path,
@@ -260,7 +293,7 @@ storage_txn_t* storage_txn_begin(const char* final_path) {
             txn->backup_path,
             sizeof(txn->backup_path)
         ) ||
-        !storage_txn_recover_path(txn->final_path)) {
+        !recover_path_unlocked(txn->final_path)) {
         transaction_release();
         free(txn);
         return NULL;

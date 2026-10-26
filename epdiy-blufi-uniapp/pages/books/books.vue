@@ -33,7 +33,7 @@
 <script>
 const STORAGE_IP = 'epdiy_device_ip'
 const STORAGE_DEVICE = 'epdiy_device_ble'
-const STORAGE_TOKEN = 'epdiy_device_token'
+const STORAGE_AUTH = 'epdiy_device_auth'
 
 const CATALOG = [
   {
@@ -72,7 +72,8 @@ export default {
     this.ip = decodeURIComponent(options.ip || '') || uni.getStorageSync(STORAGE_IP) || ''
     this.deviceId = options.deviceId || ''
     this.name = decodeURIComponent(options.name || '')
-    this.token = uni.getStorageSync(STORAGE_TOKEN) || ''
+    const auth = uni.getStorageSync(STORAGE_AUTH) || {}
+    this.token = auth.ip === this.ip && (!this.deviceId || auth.deviceId === this.deviceId) ? (auth.token || '') : ''
     if (this.ip) {
       try { uni.setStorageSync(STORAGE_IP, this.ip) } catch (e) {}
     }

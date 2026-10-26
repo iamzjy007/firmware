@@ -20,10 +20,46 @@ extern "C" {
 
 void sys_radio_init(void);
 
+typedef enum {
+    SYS_RADIO_WIFI_ON = 1,
+    SYS_RADIO_WIFI_OFF,
+    SYS_RADIO_BT_ON,
+    SYS_RADIO_BT_OFF,
+    SYS_RADIO_PROV_START,
+    SYS_RADIO_PROV_STOP,
+    SYS_RADIO_SUSPEND = 8,
+} sys_radio_request_t;
+
+typedef struct {
+    bool wifi_on;
+    bool bt_on;
+    bool wifi_started;
+    bool bt_started;
+    bool prov_active;
+    bool busy;
+    bool resources_released;
+    char wifi_text[24];
+    char bt_text[24];
+    char prov_name[24];
+    char prov_status[64];
+    uint32_t prov_seq;
+    uint32_t state_seq;
+} sys_radio_snapshot_t;
+
+/** Nonblocking submission. No filesystem or radio work runs on the caller. */
+bool sys_radio_request(sys_radio_request_t request, uint32_t* request_id);
+/** False means unknown/expired ID. A command result does not mean DHCP completed. */
+bool sys_radio_request_result(uint32_t request_id, bool* completed, bool* ok);
+/** Coherent copy for UI/other tasks. Prefer this to the legacy string pointers. */
+void sys_radio_snapshot(sys_radio_snapshot_t* out);
+uint32_t sys_radio_state_seq(void);
+/** False after a bounded BLE shutdown fails; do not restore EPD/fonts or open books. */
+bool sys_radio_resources_released(void);
+
 /**
  * 冷启动场景预留：开机尽早占住一块连续 INTERNAL/DMA，供 BluFi。
  * 开大书前必须 release，避免影响解压水位；配网 start 直前也会 release 交给控制器。
- * 读过书后再配网仍可能失败（需重启）——与产品取舍一致。
+ * 预留不能替代资源预算；配网失败必须回滚并上报，不承诺固定连续块大小。
  */
 void sys_radio_blufi_hold_acquire(void);
 void sys_radio_blufi_hold_release(void);
@@ -41,7 +77,8 @@ const char* sys_radio_bt_text(void);
 bool sys_radio_set_wifi(bool on);
 bool sys_radio_set_bt(bool on);
 
-void sys_radio_suspend(void);
+/** False: radio/transfer did not stop; caller must not begin heavy allocation. */
+bool sys_radio_suspend(void);
 /** 按偏好拉起 Wi-Fi/BT。开机与进设置不要自动调用，以免碎片化片内堆导致 BluFi 失败。 */
 void sys_radio_resume(void);
 

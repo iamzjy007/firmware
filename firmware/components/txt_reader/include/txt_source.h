@@ -81,6 +81,7 @@ typedef struct {
     txt_window_t* win[2];
     uint32_t tick;
     bool open;
+    bool cache_use;
 } txt_doc_t;
 
 /* ---- 源 ---- */
@@ -155,6 +156,8 @@ uint32_t txt_doc_align(txt_doc_t* d, uint32_t off);
 
 /* ---- SD 上的索引缓存（.epdiy/ttoc、.epdiy/tpg） ---- */
 
+/** Valid cache count (including zero), or -1 for a missing/invalid cache. */
+int txt_toc_cache_count(const txt_source_t* src);
 bool txt_toc_cache_load(const txt_source_t* src, txt_chapter_t* out, int max_out, int* out_n);
 bool txt_toc_cache_save(const txt_source_t* src, const txt_chapter_t* chaps, int n);
 bool txt_pages_cache_load(

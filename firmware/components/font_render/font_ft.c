@@ -254,7 +254,15 @@ static bool store_bitmap(glyph_cache_t* slot) {
     return true;
 }
 
-static glyph_cache_t* cache_glyph(uint32_t cp) {
+static void recycle_glyphs(void) {
+    /* A bounded epoch cache avoids permanent misses after a long CJK book.
+     * Width entries are independent and need not be discarded. */
+    memset(s_slots, 0, sizeof(glyph_cache_t) * GLYPH_SLOTS);
+    s_arena_used = 0;
+}
+
+static glyph_cache_t* cache_glyph(uint32_t cp, bool* loaded) {
+    *loaded = false;
     if (!s_ok || !s_face || !cache_ready()) {
         return NULL;
     }
@@ -276,10 +284,18 @@ static glyph_cache_t* cache_glyph(uint32_t cp) {
         i = (i + 1) & (GLYPH_SLOTS - 1);
     }
     if (!empty) {
-        return NULL;
+        recycle_glyphs();
+        empty = &s_slots[hash_cp(cp)];
     }
     if (FT_Load_Char(s_face, cp, GLYPH_LOAD) != 0) {
         return NULL;
+    }
+    *loaded = true;
+    FT_Bitmap* bm = &s_face->glyph->bitmap;
+    size_t bytes = ((size_t)bm->width + 7u) / 8u * bm->rows;
+    if (bytes <= GLYPH_ARENA && s_arena_used + bytes > GLYPH_ARENA) {
+        recycle_glyphs();
+        empty = &s_slots[hash_cp(cp)];
     }
     if (!store_bitmap(empty)) {
         return NULL;
@@ -665,7 +681,7 @@ int font_ft_glyph_width(uint32_t cp) {
 static void blit_glyph(uint8_t* fb, int pen_x, int pen_y, uint8_t fg) {
     FT_GlyphSlot g = s_face->glyph;
     FT_Bitmap* bm = &g->bitmap;
-    if (bm->width == 0 || bm->rows == 0) {
+    if (bm->width == 0 || bm->rows == 0 || bm->width > 256 || bm->rows > 256) {
         return;
     }
     int x0 = pen_x + g->bitmap_left;
@@ -701,10 +717,11 @@ int font_ft_draw_line(uint8_t* fb, int x, int y, int max_x, const char* utf8, ui
         if (!cp) {
             break;
         }
-        glyph_cache_t* e = cache_glyph(cp);
+        bool loaded = false;
+        glyph_cache_t* e = cache_glyph(cp, &loaded);
         int adv = e ? e->adv : 0;
         if (!e) {
-            if (FT_Load_Char(s_face, cp, GLYPH_LOAD) != 0) {
+            if (!loaded && FT_Load_Char(s_face, cp, GLYPH_LOAD) != 0) {
                 continue;
             }
             adv = (int)(s_face->glyph->advance.x >> 6);

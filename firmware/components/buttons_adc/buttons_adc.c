@@ -167,6 +167,7 @@ static void buttons_task(void* arg) {
     TickType_t last_repeat = 0;
     buttons_id_t hold_id = BTN_NONE;
     const TickType_t repeat_ticks = pdMS_TO_TICKS(40);
+    TickType_t last_stack_log = xTaskGetTickCount();
 
     ESP_LOGI(
         TAG,
@@ -258,6 +259,10 @@ static void buttons_task(void* arg) {
         }
 
         vTaskDelay(pdMS_TO_TICKS(CONFIG_BUTTONS_ADC_SAMPLE_MS));
+        if (xTaskGetTickCount() - last_stack_log >= pdMS_TO_TICKS(60000)) {
+            ESP_LOGI(TAG, "stack minimum free=%u bytes", (unsigned)uxTaskGetStackHighWaterMark(NULL));
+            last_stack_log = xTaskGetTickCount();
+        }
     }
 }
 
@@ -280,20 +285,34 @@ bool buttons_adc_start(const buttons_adc_config_t* cfg) {
         .unit_id = s_unit,
         .ulp_mode = ADC_ULP_MODE_DISABLE,
     };
-    ESP_ERROR_CHECK(adc_oneshot_new_unit(&unit_cfg, &s_adc));
+    esp_err_t err = adc_oneshot_new_unit(&unit_cfg, &s_adc);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "ADC unit creation failed: %s", esp_err_to_name(err));
+        return false;
+    }
 
     adc_oneshot_chan_cfg_t chan_cfg = {
         .bitwidth = ADC_BITWIDTH_12,
         .atten = ADC_ATTEN_DB_12,
     };
-    ESP_ERROR_CHECK(adc_oneshot_config_channel(s_adc, s_channel, &chan_cfg));
+    err = adc_oneshot_config_channel(s_adc, s_channel, &chan_cfg);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "ADC channel configuration failed: %s", esp_err_to_name(err));
+        adc_oneshot_del_unit(s_adc);
+        s_adc = NULL;
+        return false;
+    }
 
-    /* miniz tinfl 单次解压约需 32KB 栈；再加排版，给 160KB */
+    /* Callbacks now enqueue commands rather than decompress/layout books.
+     * Keep the existing PSRAM budget until real stack-watermark measurements
+     * cover ADC/logging error paths; do not guess a smaller safe size. */
     BaseType_t ok = xTaskCreateWithCaps(
         buttons_task, "buttons_adc", 160 * 1024, NULL, 5, NULL, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT
     );
     if (ok != pdPASS) {
         ESP_LOGE(TAG, "failed to create task");
+        adc_oneshot_del_unit(s_adc);
+        s_adc = NULL;
         return false;
     }
     s_started = true;

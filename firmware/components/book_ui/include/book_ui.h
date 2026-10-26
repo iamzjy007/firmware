@@ -17,6 +17,8 @@ extern "C" {
 #endif
 
 bool book_ui_init(EpdiyHighlevelState* hl, int temperature);
+/** Owner-only, nonblocking poll of asynchronous work and radio completion. */
+void book_ui_poll(void);
 
 /** 短按：UP/DOWN/SELECT */
 bool book_ui_on_key(int key);

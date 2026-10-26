@@ -1,0 +1,29 @@
+                           Memory Type Usage Summary
+┏━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┓
+┃ Memory            ┃              ┃          ┃                ┃               ┃
+┃ Type/Section      ┃ Used [bytes] ┃ Used [%] ┃ Remain [bytes] ┃ Total [bytes] ┃
+┡━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━┩
+│ Flash Data        │      2788540 │          │                │               │
+│    .rodata        │      2707328 │          │                │               │
+│    .bss           │        80956 │          │                │               │
+│    .appdesc       │          256 │          │                │               │
+│ Flash Code        │      1333248 │          │                │               │
+│    .text          │      1333248 │          │                │               │
+│ DIRAM             │       149439 │    43.73 │         192321 │        341760 │
+│    .text          │       104751 │    30.65 │                │               │
+│    .data          │        23128 │     6.77 │                │               │
+│    .bss           │        21560 │     6.31 │                │               │
+│ IRAM              │        16383 │    99.99 │              1 │         16384 │
+│    .text          │        15356 │    93.73 │                │               │
+│    .vectors       │         1027 │     6.27 │                │               │
+│ RTC SLOW          │           28 │     0.34 │           8164 │          8192 │
+│    .force_slow    │           28 │     0.34 │                │               │
+│ RTC FAST          │           24 │     0.29 │           8168 │          8192 │
+│    .rtc_reserved  │           24 │     0.29 │                │               │
+└───────────────────┴──────────────┴──────────┴────────────────┴───────────────┘
+Total image size: 4185122 bytes (.bin may be padded larger)
+Note: The reported total sizes may be smaller than those in the technical
+reference manual due to reserved memory and application configuration. The total
+flash size available for the application is not included by default, as it
+cannot be reliably determined due to the presence of other data like the
+bootloader, partition table, and application partition size.

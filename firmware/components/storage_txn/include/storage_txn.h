@@ -32,6 +32,11 @@ void storage_txn_abort(storage_txn_t* txn);
 /** Restore the last committed file after a reset during publication. */
 bool storage_txn_recover_path(const char* final_path);
 
+/** Pin cache use across opening/generating/reading and closing a book.
+ * May be nested; false means maintenance currently owns the cache gate. */
+bool storage_cache_use_acquire(void);
+void storage_cache_use_release(void);
+
 bool storage_txn_maintain(
     const char* mount_path, uint64_t cache_quota_bytes, uint32_t* recovered, uint32_t* evicted
 );

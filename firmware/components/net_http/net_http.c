@@ -5,6 +5,7 @@
 #include "net_http.h"
 
 #include <ctype.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,6 +25,8 @@
 #include <esp_wifi.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#include <freertos/semphr.h>
+#include <lwip/sockets.h>
 #include <nvs.h>
 
 #include "sdcard_fs.h"
@@ -32,8 +35,55 @@
 static const char* TAG = "net_http";
 
 static httpd_handle_t s_srv;
-static bool s_dirty;
-static bool s_pairing_enabled;
+static StaticSemaphore_t s_state_storage;
+static SemaphoreHandle_t s_state_mutex;
+static portMUX_TYPE s_init_lock = portMUX_INITIALIZER_UNLOCKED;
+static bool s_stopping;
+static bool s_stop_task_live;
+static bool s_transfer_active;
+static int s_transfer_fd = -1;
+static int s_session_fds[2] = { -1, -1 };
+static int64_t s_transfer_started;
+static int64_t s_transfer_progress;
+
+#define TRANSFER_IDLE_US (10LL * 1000000)
+#define TRANSFER_TOTAL_US (180LL * 1000000)
+
+static void state_lock(void) {
+    taskENTER_CRITICAL(&s_init_lock);
+    if (!s_state_mutex) {
+        s_state_mutex = xSemaphoreCreateMutexStatic(&s_state_storage);
+    }
+    taskEXIT_CRITICAL(&s_init_lock);
+    xSemaphoreTake(s_state_mutex, portMAX_DELAY);
+}
+
+static void state_unlock(void) { xSemaphoreGive(s_state_mutex); }
+
+static bool transfer_allowed(void) {
+    state_lock();
+    bool cancelled = s_stopping;
+    state_unlock();
+    int64_t now = esp_timer_get_time();
+    return !cancelled && now - s_transfer_started < TRANSFER_TOTAL_US &&
+           now - s_transfer_progress < TRANSFER_IDLE_US;
+}
+
+static int receive_body(httpd_req_t* req, char* data, size_t wanted) {
+    while (transfer_allowed()) {
+        int received = httpd_req_recv(req, data, wanted);
+        if (received == HTTPD_SOCK_ERR_TIMEOUT) {
+            vTaskDelay(1);
+            continue;
+        }
+        if (received > 0) s_transfer_progress = esp_timer_get_time();
+        return received;
+    }
+    return HTTPD_SOCK_ERR_TIMEOUT;
+}
+
+static _Atomic bool s_dirty;
+static _Atomic bool s_pairing_enabled;
 static char s_device_token[33];
 
 void net_http_set_pairing_enabled(bool enabled) {
@@ -41,28 +91,27 @@ void net_http_set_pairing_enabled(bool enabled) {
 }
 
 static bool load_device_token(void) {
-    if (s_device_token[0]) {
-        return true;
-    }
+    state_lock();
+    if (s_device_token[0]) { state_unlock(); return true; }
     nvs_handle_t nvs;
     if (nvs_open("net_http", NVS_READWRITE, &nvs) != ESP_OK) {
-        return false;
+        state_unlock(); return false;
     }
-    size_t token_size = sizeof(s_device_token);
-    esp_err_t err = nvs_get_str(nvs, "token", s_device_token, &token_size);
-    if (err == ESP_ERR_NVS_NOT_FOUND) {
-        uint8_t random[16];
-        esp_fill_random(random, sizeof(random));
-        for (size_t i = 0; i < sizeof(random); i++) {
-            snprintf(s_device_token + i * 2, 3, "%02x", random[i]);
-        }
-        err = nvs_set_str(nvs, "token", s_device_token);
-        if (err == ESP_OK) {
-            err = nvs_commit(nvs);
-        }
+    char candidate[sizeof(s_device_token)] = {0};
+    size_t token_size = sizeof(candidate);
+    esp_err_t error = nvs_get_str(nvs, "token", candidate, &token_size);
+    if (error == ESP_ERR_NVS_NOT_FOUND) {
+        uint8_t random[16]; esp_fill_random(random, sizeof(random));
+        for (size_t i = 0; i < sizeof(random); ++i) snprintf(candidate + i * 2, 3, "%02x", random[i]);
+        error = nvs_set_str(nvs, "token", candidate);
+        if (error == ESP_OK) error = nvs_commit(nvs);
     }
     nvs_close(nvs);
-    return err == ESP_OK && strlen(s_device_token) == 32;
+    bool ok = error == ESP_OK && token_size <= sizeof(candidate) && strlen(candidate) == 32;
+    /* Publish only a complete, persisted token; a failed commit can be retried. */
+    if (ok) memcpy(s_device_token, candidate, sizeof(s_device_token));
+    state_unlock();
+    return ok;
 }
 
 static bool token_equal(const char* supplied) {
@@ -95,7 +144,22 @@ bool net_http_books_dirty(void) {
 }
 
 bool net_http_running(void) {
-    return s_srv != NULL;
+    state_lock();
+    bool running = s_srv != NULL && !s_stopping;
+    state_unlock();
+    return running;
+}
+
+bool net_http_stopping(void) {
+    state_lock(); bool stopping = s_stopping; state_unlock(); return stopping;
+}
+
+bool net_http_stop_ready(void) {
+    state_lock(); bool ready = !s_srv && !s_stopping; state_unlock(); return ready;
+}
+
+bool net_http_transfer_busy(void) {
+    state_lock(); bool busy = s_transfer_active; state_unlock(); return busy;
 }
 
 static void mark_dirty(void) {
@@ -229,41 +293,66 @@ static esp_err_t h_root(httpd_req_t* req) {
     return httpd_resp_send(req, PAGE_HTML, HTTPD_RESP_USE_STRLEN);
 }
 
+static size_t json_escape_name(const char* name, char* out, size_t capacity) {
+    static const char hex[] = "0123456789abcdef";
+    size_t used = 0;
+    for (const unsigned char* p = (const unsigned char*)name; *p; ++p) {
+        size_t needed = *p < 0x20 ? 6 : ((*p == '"' || *p == '\\') ? 2 : 1);
+        if (used + needed >= capacity) return 0;
+        if (*p < 0x20) {
+            out[used++] = '\\'; out[used++] = 'u'; out[used++] = '0'; out[used++] = '0';
+            out[used++] = hex[*p >> 4]; out[used++] = hex[*p & 15];
+        } else {
+            if (needed == 2) out[used++] = '\\';
+            out[used++] = (char)*p;
+        }
+    }
+    out[used] = 0;
+    return used;
+}
+
+static esp_err_t send_transfer_result(httpd_req_t* req, const char* name, uint32_t size,
+                                      int64_t elapsed_ms, uint32_t speed_kbps) {
+    char* response = heap_caps_malloc(2048, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!response) return send_json(req, 500, "{\"error\":\"response oom\"}");
+    size_t used = (size_t)snprintf(response, 2048, "{\"ok\":true,\"name\":\"");
+    used += json_escape_name(name, response + used, 2048 - used);
+    if (elapsed_ms < 0) {
+        snprintf(response + used, 2048 - used, "\",\"size\":%u}", (unsigned)size);
+    } else {
+        snprintf(response + used, 2048 - used, "\",\"size\":%u,\"elapsed_ms\":%lld,\"speed_kbps\":%u}",
+                 (unsigned)size, (long long)elapsed_ms, (unsigned)speed_kbps);
+    }
+    esp_err_t result = send_json(req, 200, response);
+    free(response);
+    return result;
+}
+
 static esp_err_t h_api_books(httpd_req_t* req) {
     sdcard_book_t* books = heap_caps_calloc(SDCARD_MAX_BOOKS, sizeof(sdcard_book_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    if (!books) {
-        books = calloc(SDCARD_MAX_BOOKS, sizeof(sdcard_book_t));
-    }
-    if (!books) {
+    char* escaped = heap_caps_malloc(SDCARD_NAME_MAX * 6 + 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!books || !escaped) {
+        free(books); free(escaped);
         return send_json(req, 500, "{\"error\":\"oom\"}");
     }
-    int n = sdcard_fs_scan_books(books, SDCARD_MAX_BOOKS);
-    if (n < 0) {
-        n = 0;
+    int count = sdcard_fs_scan_books(books, SDCARD_MAX_BOOKS);
+    if (count < 0) count = 0;
+    char ip[24]; get_ip_str(ip, sizeof(ip));
+    char metadata[160];
+    snprintf(metadata, sizeof(metadata), "{\"ip\":\"%s\",\"port\":%d,\"count\":%d,\"books\":[", ip, NET_HTTP_PORT, count);
+    httpd_resp_set_type(req, "application/json; charset=utf-8");
+    esp_err_t result = httpd_resp_send_chunk(req, metadata, HTTPD_RESP_USE_STRLEN);
+    for (int i = 0; i < count && result == ESP_OK; ++i) {
+        json_escape_name(books[i].name, escaped, SDCARD_NAME_MAX * 6 + 1);
+        result = httpd_resp_send_chunk(req, i ? ",{\"name\":\"" : "{\"name\":\"", HTTPD_RESP_USE_STRLEN);
+        if (result == ESP_OK) result = httpd_resp_send_chunk(req, escaped, HTTPD_RESP_USE_STRLEN);
+        snprintf(metadata, sizeof(metadata), "\",\"size\":%u,\"mtime\":%u}", (unsigned)books[i].size, (unsigned)books[i].mtime);
+        if (result == ESP_OK) result = httpd_resp_send_chunk(req, metadata, HTTPD_RESP_USE_STRLEN);
     }
-    cJSON* root = cJSON_CreateObject();
-    char ip[24];
-    get_ip_str(ip, sizeof(ip));
-    cJSON_AddStringToObject(root, "ip", ip);
-    cJSON_AddNumberToObject(root, "port", NET_HTTP_PORT);
-    cJSON_AddNumberToObject(root, "count", n);
-    cJSON* arr = cJSON_AddArrayToObject(root, "books");
-    for (int i = 0; i < n; i++) {
-        cJSON* o = cJSON_CreateObject();
-        cJSON_AddStringToObject(o, "name", books[i].name);
-        cJSON_AddNumberToObject(o, "size", books[i].size);
-        cJSON_AddNumberToObject(o, "mtime", books[i].mtime);
-        cJSON_AddItemToArray(arr, o);
-    }
-    char* s = cJSON_PrintUnformatted(root);
-    cJSON_Delete(root);
-    free(books);
-    if (!s) {
-        return send_json(req, 500, "{\"error\":\"json\"}");
-    }
-    esp_err_t err = send_json(req, 200, s);
-    free(s);
-    return err;
+    free(escaped); free(books);
+    if (result == ESP_OK) result = httpd_resp_send_chunk(req, "]}", 2);
+    if (result == ESP_OK) result = httpd_resp_send_chunk(req, NULL, 0);
+    return result;
 }
 
 static esp_err_t h_api_delete(httpd_req_t* req) {
@@ -274,13 +363,13 @@ static esp_err_t h_api_delete(httpd_req_t* req) {
     if (total <= 0 || total > 8192) {
         return send_json(req, 400, "{\"error\":\"bad body\"}");
     }
-    char* body = calloc(1, (size_t)total + 1);
+    char* body = heap_caps_calloc(1, (size_t)total + 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!body) {
         return send_json(req, 500, "{\"error\":\"oom\"}");
     }
     int got = 0;
     while (got < total) {
-        int r = httpd_req_recv(req, body + got, total - got);
+        int r = receive_body(req, body + got, total - got);
         if (r <= 0) {
             free(body);
             return send_json(req, 500, "{\"error\":\"recv\"}");
@@ -300,6 +389,7 @@ static esp_err_t h_api_delete(httpd_req_t* req) {
     int deleted = 0, failed = 0;
     cJSON* it;
     cJSON_ArrayForEach(it, names) {
+        if (!transfer_allowed()) { cJSON_Delete(root); return ESP_FAIL; }
         if (!cJSON_IsString(it) || !it->valuestring) {
             failed++;
             continue;
@@ -395,9 +485,6 @@ static esp_err_t h_api_upload(httpd_req_t* req) {
     const size_t chunk = 4096;
     char* buf = heap_caps_malloc(chunk + 8, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!buf) {
-        buf = malloc(chunk + 8);
-    }
-    if (!buf) {
         return send_json(req, 500, "{\"error\":\"oom\"}");
     }
 
@@ -417,7 +504,7 @@ static esp_err_t h_api_upload(httpd_req_t* req) {
         if (want > (int)chunk) {
             want = (int)chunk;
         }
-        int r = httpd_req_recv(req, buf, want);
+        int r = receive_body(req, buf, want);
         if (r <= 0) {
             free(buf);
             return send_json(req, 500, "{\"error\":\"recv head\"}");
@@ -481,7 +568,7 @@ static esp_err_t h_api_upload(httpd_req_t* req) {
             if (want > remain) {
                 want = remain;
             }
-            int r = httpd_req_recv(req, buf + have, want);
+            int r = receive_body(req, buf + have, want);
             if (r <= 0) {
                 storage_txn_abort(txn);
                 free(buf);
@@ -512,12 +599,14 @@ static esp_err_t h_api_upload(httpd_req_t* req) {
                 written += (uint32_t)data_len;
             }
             done = true;
-            /* 把剩余请求体读完，避免连接挂住 */
+            /* Drain the declared body, preserving cancellation and idle deadlines. */
             while (remain > 0) {
                 int want = remain > (int)chunk ? (int)chunk : remain;
-                int r = httpd_req_recv(req, buf, want);
+                int r = receive_body(req, buf, want);
                 if (r <= 0) {
-                    break;
+                    storage_txn_abort(txn);
+                    free(buf);
+                    return ESP_FAIL;
                 }
                 remain -= r;
             }
@@ -543,6 +632,11 @@ static esp_err_t h_api_upload(httpd_req_t* req) {
         }
     }
 
+    if (!transfer_allowed()) {
+        storage_txn_abort(txn);
+        free(buf);
+        return send_json(req, 500, "{\"error\":\"transfer cancelled\"}");
+    }
     if (!storage_txn_commit(txn)) {
         free(buf);
         return send_json(req, 500, "{\"error\":\"commit\"}");
@@ -551,9 +645,7 @@ static esp_err_t h_api_upload(httpd_req_t* req) {
     mark_dirty();
     ESP_LOGI(TAG, "uploaded %s (%u bytes)", fname, (unsigned)written);
 
-    char resp[192];
-    snprintf(resp, sizeof(resp), "{\"ok\":true,\"name\":\"%s\",\"size\":%u}", fname, (unsigned)written);
-    return send_json(req, 200, resp);
+    return send_transfer_result(req, fname, written, -1, 0);
 }
 
 
@@ -593,7 +685,7 @@ typedef struct {
     bool ok;
 } fetch_ctx_t;
 
-#define FETCH_HTTP_BUFFER_SIZE (16 * 1024)
+#define FETCH_HTTP_BUFFER_SIZE (4 * 1024)
 #define FETCH_WRITE_BUFFER_SIZE (32 * 1024)
 
 static bool fetch_flush(fetch_ctx_t* ctx) {
@@ -607,29 +699,6 @@ static bool fetch_flush(fetch_ctx_t* ctx) {
     ctx->written += (uint32_t)ctx->buffered;
     ctx->buffered = 0;
     return true;
-}
-
-static esp_err_t fetch_http_event(esp_http_client_event_t* evt) {
-    fetch_ctx_t* ctx = (fetch_ctx_t*)evt->user_data;
-    if (!ctx || !ctx->txn) {
-        return ESP_OK;
-    }
-    if (evt->event_id == HTTP_EVENT_ON_DATA && evt->data && evt->data_len > 0) {
-        const uint8_t* source = (const uint8_t*)evt->data;
-        size_t remaining = (size_t)evt->data_len;
-        while (remaining > 0) {
-            size_t available = ctx->capacity - ctx->buffered;
-            size_t copied = remaining < available ? remaining : available;
-            memcpy(ctx->buffer + ctx->buffered, source, copied);
-            ctx->buffered += copied;
-            source += copied;
-            remaining -= copied;
-            if (ctx->buffered == ctx->capacity && !fetch_flush(ctx)) {
-                return ESP_FAIL;
-            }
-        }
-    }
-    return ESP_OK;
 }
 
 static esp_err_t h_api_status(httpd_req_t* req) {
@@ -659,8 +728,12 @@ static esp_err_t h_api_pair(httpd_req_t* req) {
 
 static void ota_reboot_task(void* arg) {
     (void)arg;
-    vTaskDelay(pdMS_TO_TICKS(1200));
-    esp_restart();
+    uint32_t command = ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    if (command == 1) {
+        vTaskDelay(pdMS_TO_TICKS(1200));
+        esp_restart();
+    }
+    vTaskDelete(NULL);
 }
 
 static esp_err_t h_api_ota(httpd_req_t* req) {
@@ -684,7 +757,7 @@ static esp_err_t h_api_ota(httpd_req_t* req) {
     int remaining = req->content_len;
     while (remaining > 0) {
         int wanted = remaining > 4096 ? 4096 : remaining;
-        int received = httpd_req_recv(req, (char*)buffer, wanted);
+        int received = receive_body(req, (char*)buffer, wanted);
         if (received <= 0 || esp_ota_write(ota, buffer, (size_t)received) != ESP_OK) {
             free(buffer);
             esp_ota_abort(ota);
@@ -694,12 +767,20 @@ static esp_err_t h_api_ota(httpd_req_t* req) {
     }
     free(buffer);
     err = esp_ota_end(ota);
-    if (err != ESP_OK || esp_ota_set_boot_partition(update) != ESP_OK) {
-        return send_json(req, 500, "{\"error\":\"ota verify\"}");
+    if (err != ESP_OK || !transfer_allowed()) {
+        return send_json(req, 500, "{\"error\":\"ota verify/cancel\"}");
+    }
+    TaskHandle_t reboot = NULL;
+    if (xTaskCreate(ota_reboot_task, "ota_reboot", 3072, NULL, 5, &reboot) != pdPASS) {
+        return send_json(req, 500, "{\"error\":\"reboot task unavailable\"}");
+    }
+    if (!transfer_allowed() || esp_ota_set_boot_partition(update) != ESP_OK) {
+        xTaskNotify(reboot, 2, eSetValueWithOverwrite);
+        return send_json(req, 500, "{\"error\":\"ota boot partition\"}");
     }
     ESP_LOGI(TAG, "OTA accepted partition=%s size=%d", update->label, req->content_len);
     esp_err_t response = send_json(req, 200, "{\"ok\":true,\"reboot\":true}");
-    xTaskCreate(ota_reboot_task, "ota_reboot", 3072, NULL, 5, NULL);
+    xTaskNotify(reboot, 1, eSetValueWithOverwrite);
     return response;
 }
 
@@ -717,6 +798,32 @@ void net_http_confirm_ota(void) {
  * POST /api/fetch_url  {"url":"https://.../logic.epub","name":"logic.epub"}
  * name 可选；默认取 URL 末段。写入 SD books/，供小程序远程点播。
  */
+static esp_err_t fetch_open_response(esp_http_client_handle_t client, int* status) {
+    for (int redirects = 0; redirects <= 5 && transfer_allowed(); ++redirects) {
+        esp_http_client_set_timeout_ms(client, 1000);
+        esp_err_t error = esp_http_client_open(client, 0);
+        if (error != ESP_OK) return error;
+        /* read() tries to fill its requested buffer internally. Poll rather
+         * than wait once per byte, otherwise a trickling peer could keep one
+         * SDK read call alive beyond our outer cancellation/deadline checks. */
+        esp_http_client_set_timeout_ms(client, 0);
+        int64_t length;
+        do {
+            length = esp_http_client_fetch_headers(client);
+            if (length == -ESP_ERR_HTTP_EAGAIN) vTaskDelay(1);
+        } while (length == -ESP_ERR_HTTP_EAGAIN && transfer_allowed());
+        if (length < 0 || !transfer_allowed()) return ESP_FAIL;
+        s_transfer_progress = esp_timer_get_time();
+        *status = esp_http_client_get_status_code(client);
+        if (*status >= 200 && *status < 300) return ESP_OK;
+        if (*status != 301 && *status != 302 && *status != 303 && *status != 307 && *status != 308) return ESP_FAIL;
+        error = esp_http_client_set_redirection(client);
+        esp_http_client_close(client);
+        if (error != ESP_OK) return error;
+    }
+    return ESP_FAIL;
+}
+
 static esp_err_t h_api_fetch_url(httpd_req_t* req) {
     if (!require_auth(req)) {
         return ESP_OK;
@@ -725,13 +832,13 @@ static esp_err_t h_api_fetch_url(httpd_req_t* req) {
     if (total <= 0 || total > 2048) {
         return send_json(req, 400, "{\"error\":\"bad body\"}");
     }
-    char* body = calloc(1, (size_t)total + 1);
+    char* body = heap_caps_calloc(1, (size_t)total + 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!body) {
         return send_json(req, 500, "{\"error\":\"oom\"}");
     }
     int got = 0;
     while (got < total) {
-        int r = httpd_req_recv(req, body + got, total - got);
+        int r = receive_body(req, body + got, total - got);
         if (r <= 0) {
             free(body);
             return send_json(req, 500, "{\"error\":\"recv\"}");
@@ -791,9 +898,7 @@ static esp_err_t h_api_fetch_url(httpd_req_t* req) {
     };
     esp_http_client_config_t cfg = {
         .url = url,
-        .event_handler = fetch_http_event,
-        .user_data = &ctx,
-        .timeout_ms = 60000,
+        .timeout_ms = 1000,
         .buffer_size = FETCH_HTTP_BUFFER_SIZE,
         .buffer_size_tx = 1024,
         .crt_bundle_attach = esp_crt_bundle_attach,
@@ -808,8 +913,25 @@ static esp_err_t h_api_fetch_url(httpd_req_t* req) {
     }
     int64_t started_us = esp_timer_get_time();
     if (client) {
-        err = esp_http_client_perform(client);
-        status = esp_http_client_get_status_code(client);
+        err = fetch_open_response(client, &status);
+        while (err == ESP_OK && transfer_allowed()) {
+            int available = (int)(ctx.capacity - ctx.buffered);
+            if (available > FETCH_HTTP_BUFFER_SIZE) available = FETCH_HTTP_BUFFER_SIZE;
+            int received = esp_http_client_read(client, (char*)ctx.buffer + ctx.buffered, available);
+            if (received == -ESP_ERR_HTTP_EAGAIN) {
+                vTaskDelay(1);
+                continue;
+            }
+            if (received < 0) { err = ESP_FAIL; break; }
+            if (received == 0) {
+                if (!esp_http_client_is_complete_data_received(client)) err = ESP_FAIL;
+                break;
+            }
+            s_transfer_progress = esp_timer_get_time();
+            ctx.buffered += (size_t)received;
+            if (ctx.buffered == ctx.capacity && !fetch_flush(&ctx)) { err = ESP_FAIL; break; }
+        }
+        if (!transfer_allowed() || !esp_http_client_is_complete_data_received(client)) err = ESP_FAIL;
         esp_http_client_cleanup(client);
     }
     if (restore_ps) {
@@ -826,6 +948,11 @@ static esp_err_t h_api_fetch_url(httpd_req_t* req) {
         cJSON_Delete(root);
         return send_json(req, 500, "{\"error\":\"fetch\"}");
     }
+    if (!transfer_allowed()) {
+        storage_txn_abort(txn);
+        cJSON_Delete(root);
+        return send_json(req, 500, "{\"error\":\"transfer cancelled\"}");
+    }
     if (!storage_txn_commit(txn)) {
         cJSON_Delete(root);
         return send_json(req, 500, "{\"error\":\"commit\"}");
@@ -836,67 +963,192 @@ static esp_err_t h_api_fetch_url(httpd_req_t* req) {
         TAG, "fetched %s (%u bytes) in %lld ms (%u KiB/s) from %s", fname,
         (unsigned)ctx.written, (long long)elapsed_ms, (unsigned)speed_kbps, url
     );
-    char resp[384];
-    snprintf(
-        resp, sizeof(resp),
-        "{\"ok\":true,\"name\":\"%s\",\"size\":%u,\"elapsed_ms\":%lld,\"speed_kbps\":%u}",
-        fname, (unsigned)ctx.written, (long long)elapsed_ms, (unsigned)speed_kbps
-    );
     cJSON_Delete(root);
-    return send_json(req, 200, resp);
+    return send_transfer_result(req, fname, ctx.written, elapsed_ms, speed_kbps);
 }
+
+typedef enum { TRANSFER_DELETE, TRANSFER_UPLOAD, TRANSFER_FETCH, TRANSFER_OTA } transfer_kind_t;
+typedef struct { httpd_req_t* request; transfer_kind_t kind; } transfer_work_t;
+
+static void transfer_worker(void* argument) {
+    transfer_work_t* work = argument;
+    httpd_req_t* request = work->request;
+    switch (work->kind) {
+    case TRANSFER_DELETE: h_api_delete(request); break;
+    case TRANSFER_UPLOAD: h_api_upload(request); break;
+    case TRANSFER_FETCH: h_api_fetch_url(request); break;
+    case TRANSFER_OTA: h_api_ota(request); break;
+    }
+    free(work);
+    /* Never allow another owner to shut down this fd after async completion. */
+    state_lock();
+    /* Discard unread body and end this one-shot connection before re-enabling
+     * the session. Only HTTPD closes/frees the fd/session after completion. */
+    if (s_transfer_fd >= 0) shutdown(s_transfer_fd, SHUT_RDWR);
+    s_transfer_fd = -1;
+    state_unlock();
+    /* Completion releases the clone; only then may stop destroy the server. */
+    httpd_req_async_handler_complete(request);
+    state_lock(); s_transfer_active = false; state_unlock();
+    vTaskDelete(NULL);
+}
+
+static esp_err_t dispatch_transfer(httpd_req_t* request, transfer_kind_t kind) {
+    if (!require_auth(request)) return ESP_FAIL;
+    state_lock();
+    if (s_stopping || s_transfer_active) {
+        state_unlock();
+        httpd_resp_set_status(request, "503 Service Unavailable");
+        httpd_resp_send(request, "{\"error\":\"transfer busy/stopping\"}", HTTPD_RESP_USE_STRLEN);
+        return ESP_FAIL;
+    }
+    transfer_work_t* work = calloc(1, sizeof(*work));
+    if (!work) { state_unlock(); send_json(request, 500, "{\"error\":\"oom\"}"); return ESP_FAIL; }
+    esp_err_t error = httpd_req_async_handler_begin(request, &work->request);
+    if (error != ESP_OK) {
+        free(work); state_unlock(); send_json(request, 500, "{\"error\":\"async request\"}"); return ESP_FAIL;
+    }
+    work->kind = kind;
+    httpd_resp_set_hdr(work->request, "Connection", "close");
+    s_transfer_active = true;
+    s_transfer_fd = httpd_req_to_sockfd(work->request);
+    s_transfer_started = s_transfer_progress = esp_timer_get_time();
+    if (xTaskCreate(transfer_worker, "http_transfer", 12 * 1024, work, 4, NULL) != pdPASS) {
+        httpd_req_t* clone = work->request;
+        free(work);
+        state_unlock();
+        send_json(clone, 500, "{\"error\":\"transfer task unavailable\"}");
+        state_lock();
+        if (s_transfer_fd >= 0) shutdown(s_transfer_fd, SHUT_RDWR);
+        s_transfer_fd = -1;
+        state_unlock();
+        httpd_req_async_handler_complete(clone);
+        state_lock(); s_transfer_active = false; state_unlock();
+        return ESP_OK;
+    }
+    state_unlock();
+    return ESP_OK;
+}
+
+static esp_err_t dispatch_delete(httpd_req_t* r) { return dispatch_transfer(r, TRANSFER_DELETE); }
+static esp_err_t dispatch_upload(httpd_req_t* r) { return dispatch_transfer(r, TRANSFER_UPLOAD); }
+static esp_err_t dispatch_fetch(httpd_req_t* r) { return dispatch_transfer(r, TRANSFER_FETCH); }
+static esp_err_t dispatch_ota(httpd_req_t* r) { return dispatch_transfer(r, TRANSFER_OTA); }
 
 static const httpd_uri_t k_uris[] = {
     {.uri = "/", .method = HTTP_GET, .handler = h_root},
     {.uri = "/api/status", .method = HTTP_GET, .handler = h_api_status},
     {.uri = "/api/pair", .method = HTTP_GET, .handler = h_api_pair},
     {.uri = "/api/books", .method = HTTP_GET, .handler = h_api_books},
-    {.uri = "/api/delete", .method = HTTP_POST, .handler = h_api_delete},
-    {.uri = "/api/upload", .method = HTTP_POST, .handler = h_api_upload},
-    {.uri = "/api/fetch_url", .method = HTTP_POST, .handler = h_api_fetch_url},
-    {.uri = "/api/ota", .method = HTTP_POST, .handler = h_api_ota},
+    {.uri = "/api/delete", .method = HTTP_POST, .handler = dispatch_delete},
+    {.uri = "/api/upload", .method = HTTP_POST, .handler = dispatch_upload},
+    {.uri = "/api/fetch_url", .method = HTTP_POST, .handler = dispatch_fetch},
+    {.uri = "/api/ota", .method = HTTP_POST, .handler = dispatch_ota},
 };
 
-void net_http_stop(void) {
-    if (!s_srv) {
-        return;
+static esp_err_t session_open(httpd_handle_t server, int fd) {
+    (void)server;
+    state_lock();
+    if (!s_stopping) {
+        for (size_t i = 0; i < 2; ++i) {
+            if (s_session_fds[i] == -1) {
+                s_session_fds[i] = fd;
+                state_unlock();
+                return ESP_OK;
+            }
+        }
     }
-    httpd_stop(s_srv);
-    s_srv = NULL;
-    ESP_LOGI(TAG, "http stopped");
+    state_unlock();
+    return ESP_FAIL;
 }
 
-void net_http_start(void) {
-    if (s_srv) {
-        return;
+static void session_close(httpd_handle_t server, int fd) {
+    (void)server;
+    /* Serialize fd retirement with cancellation so shutdown cannot hit a
+     * recycled descriptor. The HTTPD session owner alone closes sockets. */
+    state_lock();
+    for (size_t i = 0; i < 2; ++i) if (s_session_fds[i] == fd) s_session_fds[i] = -1;
+    close(fd);
+    state_unlock();
+}
+
+static void stop_worker(void* unused) {
+    (void)unused;
+    while (net_http_transfer_busy()) vTaskDelay(pdMS_TO_TICKS(20));
+    state_lock(); httpd_handle_t server = s_srv; state_unlock();
+    esp_err_t result = server ? httpd_stop(server) : ESP_OK;
+    state_lock();
+    if (result == ESP_OK) { s_srv = NULL; s_stopping = false; }
+    s_stop_task_live = false;
+    state_unlock();
+    if (result != ESP_OK) ESP_LOGW(TAG, "HTTP stop pending, retry required: %s", esp_err_to_name(result));
+    vTaskDelete(NULL);
+}
+
+/* Caller holds state mutex. Never free or kill a still active request/task. */
+static bool begin_stop(void) {
+    s_stopping = true;
+    for (size_t i = 0; i < 2; ++i) {
+        if (s_session_fds[i] >= 0) shutdown(s_session_fds[i], SHUT_RDWR);
     }
-    if (!sdcard_fs_is_mounted()) {
-        ESP_LOGW(TAG, "sd not mounted, skip http");
-        return;
+    if (!s_stop_task_live) {
+        s_stop_task_live = true;
+        if (xTaskCreate(stop_worker, "http_stop", 3072, NULL, 4, NULL) != pdPASS) {
+            s_stop_task_live = false;
+            ESP_LOGW(TAG, "HTTP stop task allocation failed; retaining server for retry");
+            return false;
+        }
     }
+    return true;
+}
+
+bool net_http_stop(void) {
+    state_lock();
+    if (!s_srv) { s_stopping = false; state_unlock(); return true; }
+    bool already_stopping = s_stopping;
+    bool launched = begin_stop();
+    state_unlock();
+    if (!launched || already_stopping) return net_http_stop_ready();
+    int64_t until = esp_timer_get_time() + 3000000;
+    while (esp_timer_get_time() < until) {
+        if (net_http_stop_ready()) return true;
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+    return false;
+}
+
+bool net_http_start(void) {
+    state_lock();
+    if (s_stopping) { state_unlock(); return false; }
+    if (s_srv) { state_unlock(); return true; }
+    if (!sdcard_fs_is_mounted()) { state_unlock(); return false; }
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.server_port = NET_HTTP_PORT;
+    cfg.open_fn = session_open;
+    cfg.close_fn = session_close;
     cfg.lru_purge_enable = true;
-    cfg.recv_wait_timeout = 30;
-    cfg.send_wait_timeout = 30;
-    cfg.max_uri_handlers = 12;
-    /* 默认 4096；上传在 handler 里用 PSRAM 缓冲，栈不必过大（省内部 RAM） */
-    cfg.stack_size = 6144;
-
-    esp_err_t err = httpd_start(&s_srv, &cfg);
-    if (err != ESP_OK) {
-        ESP_LOGE(
-            TAG, "httpd_start %s internal=%uKB largest=%uKB", esp_err_to_name(err),
-            (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
-            (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024)
-        );
+    cfg.recv_wait_timeout = 1;
+    cfg.send_wait_timeout = 1;
+    cfg.max_open_sockets = 2;
+    cfg.max_uri_handlers = sizeof(k_uris) / sizeof(k_uris[0]);
+    cfg.stack_size = 6144; /* Keep existing budget until target stack HWM is measured. */
+    esp_err_t error = httpd_start(&s_srv, &cfg);
+    if (error != ESP_OK) {
         s_srv = NULL;
-        return;
+        state_unlock();
+        ESP_LOGE(TAG, "httpd_start %s", esp_err_to_name(error));
+        return false;
     }
     for (size_t i = 0; i < sizeof(k_uris) / sizeof(k_uris[0]); i++) {
-        httpd_register_uri_handler(s_srv, &k_uris[i]);
+        error = httpd_register_uri_handler(s_srv, &k_uris[i]);
+        if (error != ESP_OK) {
+            ESP_LOGE(TAG, "URI registration failed: %s", esp_err_to_name(error));
+            begin_stop();
+            state_unlock();
+            return false;
+        }
     }
-    char ip[24];
-    get_ip_str(ip, sizeof(ip));
-    ESP_LOGI(TAG, "http ready http://%s/", ip[0] ? ip : "0.0.0.0");
+    state_unlock();
+    ESP_LOGI(TAG, "HTTP ready, two sessions / one transfer");
+    return true;
 }

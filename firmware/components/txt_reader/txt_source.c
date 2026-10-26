@@ -3,6 +3,7 @@
  * @brief 大 TXT 按需分页：文件即后备存储，PSRAM 里只放解码窗口。见 txt_source.h。
  */
 #include "txt_source.h"
+#include "storage_txn.h"
 
 #include <fcntl.h>
 #include <stdio.h>
@@ -16,6 +17,7 @@
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
+#include <freertos/task.h>
 
 #include "gbk_utf8.h"
 #include "txt_layout.h"
@@ -84,9 +86,9 @@ static int io_read_at(int fd, uint32_t off, size_t n) {
 static bool io_write_all(int fd, const void* data, size_t n) {
     const uint8_t* p = (const uint8_t*)data;
     bool ok = true;
-    io_lock();
     while (n > 0 && ok) {
         size_t k = n > IO_CHUNK ? IO_CHUNK : n;
+        io_lock();
         memcpy(s_io, p, k);
         size_t done = 0;
         while (done < k) {
@@ -97,10 +99,13 @@ static bool io_write_all(int fd, const void* data, size_t n) {
             }
             done += (size_t)w;
         }
+        io_unlock();
         p += k;
         n -= k;
+        if (n > 0 && ok) {
+            vTaskDelay(1);
+        }
     }
-    io_unlock();
     return ok;
 }
 
@@ -901,6 +906,10 @@ uint32_t txt_window_line_start(txt_window_t* w, const txt_source_t* src, uint32_
 /* ------------------------------------------------------------------ */
 
 static bool doc_alloc_windows(txt_doc_t* d) {
+    if (!storage_cache_use_acquire()) {
+        return false;
+    }
+    d->cache_use = true;
     for (int i = 0; i < 2; i++) {
         d->win[i] = txt_window_create(&d->src, TXT_WIN_SPAN);
         if (!d->win[i]) {
@@ -954,6 +963,10 @@ void txt_doc_close(txt_doc_t* d) {
         d->win[i] = NULL;
     }
     d->open = false;
+    if (d->cache_use) {
+        storage_cache_use_release();
+        d->cache_use = false;
+    }
 }
 
 static txt_window_t* pick(txt_doc_t* d, uint32_t start, uint32_t back, uint32_t fwd) {
@@ -1068,6 +1081,31 @@ typedef struct {
     uint32_t count;
 } pg_hdr_t;
 
+int txt_toc_cache_count(const txt_source_t* src) {
+    if (!src) {
+        return -1;
+    }
+    char path[160];
+    cache_file(src, "ttoc", 0, path, sizeof(path), false);
+    storage_txn_recover_path(path);
+    FILE* f = fopen(path, "rb");
+    if (!f) {
+        return -1;
+    }
+    toc_hdr_t h;
+    struct stat st;
+    bool ok = fread(&h, sizeof(h), 1, f) == 1 && memcmp(h.magic, "TXTOC03", 8) == 0 &&
+              h.size == src->size && h.mtime == src->mtime && h.enc == (uint32_t)src->enc &&
+              h.count <= 4096u && fstat(fileno(f), &st) == 0 &&
+              (uint64_t)st.st_size == sizeof(h) + (uint64_t)h.count * sizeof(txt_chapter_t);
+    fclose(f);
+    if (!ok) {
+        remove(path);
+        return -1;
+    }
+    return (int)h.count;
+}
+
 bool txt_toc_cache_load(const txt_source_t* src, txt_chapter_t* out, int max_out, int* out_n) {
     if (out_n) {
         *out_n = 0;
@@ -1083,10 +1121,14 @@ bool txt_toc_cache_load(const txt_source_t* src, txt_chapter_t* out, int max_out
     }
     toc_hdr_t h;
     if (fread(&h, sizeof(h), 1, f) != 1 || memcmp(h.magic, "TXTOC03", 8) != 0 || h.size != src->size ||
-        h.mtime != src->mtime || h.enc != (uint32_t)src->enc || h.count > (uint32_t)max_out) {
+        h.mtime != src->mtime || h.enc != (uint32_t)src->enc || h.count > 4096u) {
         fclose(f);
         remove(path);
         return false;
+    }
+    if (h.count > (uint32_t)max_out) {
+        fclose(f);
+        return false; /* Caller capacity is not evidence of cache corruption. */
     }
     size_t got = fread(out, sizeof(txt_chapter_t), h.count, f);
     fclose(f);
@@ -1096,6 +1138,11 @@ bool txt_toc_cache_load(const txt_source_t* src, txt_chapter_t* out, int max_out
     }
     for (uint32_t i = 0; i < h.count; i++) {
         out[i].title[TXT_TOC_TITLE - 1] = 0;
+        if (out[i].offset < src->body || out[i].offset >= src->size ||
+            (i > 0 && out[i].offset <= out[i - 1].offset)) {
+            remove(path);
+            return false;
+        }
     }
     if (out_n) {
         *out_n = (int)h.count;
@@ -1156,23 +1203,36 @@ bool txt_pages_cache_load(
     if (ok) {
         uint32_t need = h.count * 4;
         uint32_t got = 0;
-        io_lock();
         while (got < need) {
             size_t want = need - got;
             if (want > IO_CHUNK) {
                 want = IO_CHUNK;
             }
+            io_lock();
             ssize_t r = read(fd, s_io, want);
             if (r <= 0) {
+                io_unlock();
                 ok = false;
                 break;
             }
             memcpy((uint8_t*)offs + got, s_io, (size_t)r);
+            io_unlock();
             got += (uint32_t)r;
+            if (got < need) {
+                vTaskDelay(1);
+            }
         }
-        io_unlock();
     }
     close(fd);
+    if (ok) {
+        for (uint32_t i = 0; i < h.count; i++) {
+            if (offs[i] < src->body || offs[i] >= src->size ||
+                (i == 0 && offs[i] != src->body) || (i > 0 && offs[i] <= offs[i - 1])) {
+                ok = false;
+                break;
+            }
+        }
+    }
     if (!ok) {
         remove(path);
         return false;

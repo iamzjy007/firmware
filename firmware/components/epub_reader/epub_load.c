@@ -7,11 +7,13 @@
  * 正文只做标签剥离和实体解码，翻页交给 TXT 排版，避免 HTML 排版开销。
  */
 #include "epub_load.h"
+#include "storage_txn.h"
 
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdatomic.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -31,10 +33,10 @@ static const char* TAG = "epub";
 #define MAX_SPINE 2048
 
 static const char* s_err = "";
-static volatile bool s_extract_cancel;
+static atomic_uint s_extract_cancel_generation;
 
 void epub_cancel_extract(void) {
-    s_extract_cancel = true;
+    atomic_fetch_add_explicit(&s_extract_cancel_generation, 1u, memory_order_relaxed);
 }
 static bool s_trunc = false;
 
@@ -52,11 +54,7 @@ static void* zip_alloc(void* opaque, size_t items, size_t size) {
         return NULL;
     }
     size_t n = items * size;
-    void* p = heap_caps_malloc(n, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    if (!p) {
-        p = malloc(n);
-    }
-    return p;
+    return heap_caps_malloc(n, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 }
 
 static void zip_free(void* opaque, void* address) {
@@ -71,19 +69,12 @@ static void* zip_realloc(void* opaque, void* address, size_t items, size_t size)
         return NULL;
     }
     size_t n = items * size;
-    void* p = heap_caps_realloc(address, n, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    if (!p) {
-        p = realloc(address, n);
-    }
-    return p;
+    return heap_caps_realloc(address, n, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 }
 
 static void* psram_alloc(size_t n) {
-    void* p = heap_caps_malloc(n, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    if (!p) {
-        p = malloc(n);
-    }
-    return p;
+    /* Book data must never consume radio/controller INTERNAL fallback space. */
+    return heap_caps_malloc(n, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 }
 
 static char ascii_lower(char c) {
@@ -131,6 +122,7 @@ typedef struct {
     bool full;
     bool fixed;
     int fd;
+    storage_txn_t* txn;
     bool io_err;
     size_t total;
     char last;
@@ -138,6 +130,15 @@ typedef struct {
 
 static bool tb_flush(text_buf_t* t) {
     if (t->fd < 0 || t->len == 0) {
+        return true;
+    }
+    if (t->txn) {
+        if (!storage_txn_write(t->txn, t->buf, t->len)) {
+            t->io_err = true;
+            t->full = true;
+            return false;
+        }
+        t->len = 0;
         return true;
     }
     size_t done = 0;
@@ -184,9 +185,6 @@ static bool tb_reserve(text_buf_t* t, size_t need) {
         return false;
     }
     char* p = (char*)heap_caps_realloc(t->buf, nc, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    if (!p) {
-        p = (char*)realloc(t->buf, nc);
-    }
     if (!p) {
         t->full = true;
         s_trunc = true;
@@ -459,9 +457,6 @@ static uint32_t pool_add(meta_t* m, const char* s) {
             return 0;
         }
         char* p = (char*)heap_caps_realloc(m->pool, nc, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-        if (!p) {
-            p = (char*)realloc(m->pool, nc);
-        }
         if (!p) {
             return 0;
         }
@@ -970,9 +965,6 @@ static bool html_feed(html_st_t* st, const char* data, size_t n, bool final) {
         size_t nc = need + 8192;
         char* p = (char*)heap_caps_realloc(st->work, nc, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
         if (!p) {
-            p = (char*)realloc(st->work, nc);
-        }
-        if (!p) {
             return false;
         }
         st->work = p;
@@ -1071,6 +1063,9 @@ static bool toc_push(toc_build_t* b, uint32_t off, const char* title) {
             p = (epub_chapter_t*)psram_alloc((size_t)nc * sizeof(*p));
             if (p) {
                 break;
+            }
+            if (nc - b->cap <= 64) {
+                break; /* The minimum step failed; do not retry it forever. */
             }
             int step = (nc - b->cap) / 2;
             if (step < 64) {
@@ -1407,6 +1402,7 @@ struct epub_book {
     char (*href)[160];
     int ntoc;
     epub_chapter_t* toc;
+    bool cache_use;
 };
 
 typedef struct {
@@ -1428,7 +1424,7 @@ static bool open_zip(mz_zip_archive* zip, zip_io_t* io, const char* path) {
     io->fp = fopen(path, "rb");
     io->bounce = (uint8_t*)heap_caps_malloc(4096, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
     if (!io->bounce) {
-        io->bounce = (uint8_t*)malloc(4096);
+        io->bounce = (uint8_t*)psram_alloc(4096);
     }
     if (!io->fp || !io->bounce || fseek(io->fp, 0, SEEK_END) != 0) {
         return false;
@@ -1476,52 +1472,61 @@ static void cache_prepare(epub_book_t* book, const char* path, uint32_t size) {
 }
 
 static bool load_idx(epub_book_t* book) {
+    storage_txn_recover_path(book->idx_path);
     FILE* f = fopen(book->idx_path, "rb");
     if (!f) {
         return false;
     }
     idx_hdr_t hdr;
     struct stat st;
+    struct stat cache_st;
+    epub_chapter_t* toc = NULL;
     if (fread(&hdr, sizeof(hdr), 1, f) != 1 || memcmp(hdr.magic, "EPDIX06", 8) != 0 ||
         hdr.epub_size != book->epub_size || stat(book->path, &st) != 0 ||
         (uint32_t)st.st_mtime != hdr.epub_mtime || hdr.nspine == 0 || hdr.nspine > MAX_SPINE ||
-        hdr.ntoc > EPUB_TOC_MAX) {
-        fclose(f);
-        remove(book->idx_path);
-        return false;
+        hdr.ntoc > EPUB_TOC_MAX ||
+        hdr.href_off != sizeof(hdr) + (size_t)hdr.ntoc * sizeof(idx_toc_t) ||
+        fstat(fileno(f), &cache_st) != 0 ||
+        (uint64_t)cache_st.st_size != (uint64_t)hdr.href_off + (uint64_t)hdr.nspine * 160u) {
+        goto invalid;
     }
-    book->nspine = (int)hdr.nspine;
-    book->ntoc = (int)hdr.ntoc;
-    book->href_off = hdr.href_off;
-    book->toc = NULL;
     if (hdr.ntoc > 0) {
-        book->toc = (epub_chapter_t*)psram_alloc(hdr.ntoc * sizeof(epub_chapter_t));
-        if (!book->toc) {
+        toc = (epub_chapter_t*)psram_alloc(hdr.ntoc * sizeof(*toc));
+        if (!toc) {
             fclose(f);
             return false;
         }
     }
     for (uint32_t i = 0; i < hdr.ntoc; i++) {
         idx_toc_t rec;
-        if (fread(&rec, sizeof(rec), 1, f) != 1) {
-            fclose(f);
-            remove(book->idx_path);
-            return false;
+        if (fread(&rec, sizeof(rec), 1, f) != 1 || rec.spine >= hdr.nspine ||
+            !memchr(rec.title, 0, sizeof(rec.title))) {
+            goto invalid;
         }
-        book->toc[i].offset = rec.spine;
-        snprintf(book->toc[i].title, sizeof(book->toc[i].title), "%s", rec.title);
+        toc[i].offset = rec.spine;
+        memcpy(toc[i].title, rec.title, sizeof(toc[i].title));
     }
     fclose(f);
+    free(book->toc);
+    book->toc = toc;
+    book->nspine = (int)hdr.nspine;
+    book->ntoc = (int)hdr.ntoc;
+    book->href_off = hdr.href_off;
     ESP_LOGI(TAG, "idx cache hit spine=%d toc=%d", book->nspine, book->ntoc);
     return true;
+invalid:
+    free(toc);
+    fclose(f);
+    remove(book->idx_path);
+    return false;
 }
 
 static bool save_idx(epub_book_t* book) {
     if (!book->href || book->nspine <= 0) {
         return false;
     }
-    FILE* f = fopen(book->idx_path, "wb");
-    if (!f) {
+    storage_txn_t* txn = storage_txn_begin(book->idx_path);
+    if (!txn) {
         return false;
     }
     idx_hdr_t hdr;
@@ -1533,23 +1538,25 @@ static bool save_idx(epub_book_t* book) {
     hdr.nspine = (uint32_t)book->nspine;
     hdr.ntoc = (uint32_t)book->ntoc;
     hdr.href_off = (uint32_t)(sizeof(hdr) + (size_t)book->ntoc * sizeof(idx_toc_t));
-    book->href_off = hdr.href_off;
-    bool ok = fwrite(&hdr, sizeof(hdr), 1, f) == 1;
+    bool ok = storage_txn_write(txn, &hdr, sizeof(hdr));
     for (int i = 0; ok && i < book->ntoc; i++) {
         idx_toc_t rec;
         memset(&rec, 0, sizeof(rec));
         rec.spine = book->toc[i].offset;
         snprintf(rec.title, sizeof(rec.title), "%s", book->toc[i].title);
-        ok = fwrite(&rec, sizeof(rec), 1, f) == 1;
+        ok = storage_txn_write(txn, &rec, sizeof(rec));
     }
     if (ok) {
-        ok = fwrite(book->href, 160, (size_t)book->nspine, f) == (size_t)book->nspine;
+        ok = storage_txn_write(txn, book->href, (size_t)book->nspine * 160u);
     }
-    fclose(f);
     if (!ok) {
-        remove(book->idx_path);
+        storage_txn_abort(txn);
         return false;
     }
+    if (!storage_txn_commit(txn)) {
+        return false;
+    }
+    book->href_off = hdr.href_off;
     ESP_LOGI(TAG, "idx cache write %s spine=%d", book->idx_path, book->nspine);
     return true;
 }
@@ -1587,19 +1594,37 @@ static void chapter_path(const epub_book_t* book, int index, char* out, size_t n
 typedef struct {
     html_st_t html;
     bool mem_fail;
+    int64_t yielded_at;
+    epub_extract_cancel_fn cancel;
+    void* cancel_user;
+    unsigned cancel_generation;
+    bool cancelled;
 } chapter_ctx_t;
+
+static bool chapter_cancelled(chapter_ctx_t* c) {
+    if (!c->cancelled) {
+        c->cancelled = c->cancel ? c->cancel(c->cancel_user) :
+            atomic_load_explicit(&s_extract_cancel_generation, memory_order_relaxed) != c->cancel_generation;
+    }
+    return c->cancelled;
+}
 
 static void close_zip(mz_zip_archive* zip, zip_io_t* io);
 
 static size_t on_html_chunk(void* opaque, mz_uint64 file_ofs, const void* buf, size_t n) {
     (void)file_ofs;
     chapter_ctx_t* c = (chapter_ctx_t*)opaque;
-    if (s_extract_cancel || c->mem_fail || c->html.out->io_err) {
+    if (chapter_cancelled(c) || c->mem_fail || c->html.out->io_err) {
         return 0;
     }
     if (!html_feed(&c->html, (const char*)buf, n, false)) {
         c->mem_fail = true;
         return 0;
+    }
+    int64_t now = esp_timer_get_time();
+    if (now - c->yielded_at >= 20000) {
+        c->yielded_at = now;
+        vTaskDelay(1);
     }
     return c->html.out->io_err ? 0 : n;
 }
@@ -1687,7 +1712,6 @@ static void close_zip(mz_zip_archive* zip, zip_io_t* io) {
 
 epub_book_t* epub_open(const char* path) {
     s_err = "";
-    s_extract_cancel = false;
     if (!path) {
         s_err = "路径为空";
         return NULL;
@@ -1703,6 +1727,12 @@ epub_book_t* epub_open(const char* path) {
         return NULL;
     }
     memset(book, 0, sizeof(*book));
+    if (!storage_cache_use_acquire()) {
+        s_err = "缓存维护中";
+        free(book);
+        return NULL;
+    }
+    book->cache_use = true;
     cache_prepare(book, path, (uint32_t)st.st_size);
     if (load_idx(book)) {
         return book;
@@ -1829,7 +1859,6 @@ void epub_close(epub_book_t* book) {
     if (!book) {
         return;
     }
-    s_extract_cancel = true;
     release_zip(book);
     free(book->zip);
     book->zip = NULL;
@@ -1837,6 +1866,9 @@ void epub_close(epub_book_t* book) {
     book->href = NULL;
     free(book->toc);
     book->toc = NULL;
+    if (book->cache_use) {
+        storage_cache_use_release();
+    }
     free(book);
 }
 
@@ -1875,14 +1907,26 @@ int epub_fill_toc(const epub_book_t* book, epub_chapter_t* chaps, int chap_max) 
     return n;
 }
 
-bool epub_spine_file(epub_book_t* book, int index, char* path, size_t path_n, uint32_t* out_len) {
+bool epub_spine_file_ex(
+    epub_book_t* book, int index, char* path, size_t path_n, uint32_t* out_len,
+    epub_extract_cancel_fn cancel, void* user
+) {
     if (out_len) {
         *out_len = 0;
     }
     if (!book || !path || index < 0 || index >= book->nspine) {
         return false;
     }
+    chapter_ctx_t ctx = {
+        .cancel = cancel,
+        .cancel_user = user,
+        .cancel_generation = atomic_load_explicit(&s_extract_cancel_generation, memory_order_relaxed),
+    };
+    if (chapter_cancelled(&ctx)) {
+        return false;
+    }
     chapter_path(book, index, path, path_n);
+    storage_txn_recover_path(path);
     struct stat st;
     if (stat(path, &st) == 0) {
         if (st.st_size > 0) {
@@ -1894,10 +1938,6 @@ bool epub_spine_file(epub_book_t* book, int index, char* path, size_t path_n, ui
         /* 0 字节可能是以前解压失败留下的占位；删掉后重试，否则永远「没有正文」 */
         remove(path);
     }
-    if (s_extract_cancel) {
-        return false;
-    }
-    s_extract_cancel = false;
     if (!ensure_zip(book)) {
         ESP_LOGW(TAG, "chapter %d ensure_zip fail internal=%uKB", index + 1,
                  (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
@@ -1911,21 +1951,13 @@ bool epub_spine_file(epub_book_t* book, int index, char* path, size_t path_n, ui
     int zi = find_zip(book->zip, href);
     mz_zip_archive_file_stat zst;
     memset(&zst, 0, sizeof(zst));
-    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-    if (fd < 0) {
+    if (zi < 0 || !mz_zip_reader_file_stat(book->zip, (mz_uint)zi, &zst) ||
+        zst.m_is_encrypted || zst.m_uncomp_size == 0) {
+        ESP_LOGW(TAG, "chapter %d missing/empty/encrypted %s", index + 1, href);
         goto done;
     }
-    if (zi < 0) {
-        close(fd);
-        remove(path); /* 路径找不到：不留空文件，下次还能再试 */
-        ESP_LOGW(TAG, "chapter %d not in zip: %s", index + 1, href);
-        goto done;
-    }
-    if (!mz_zip_reader_file_stat(book->zip, (mz_uint)zi, &zst) || zst.m_is_encrypted ||
-        zst.m_uncomp_size == 0) {
-        close(fd);
-        /* 真·空章：留 0 字节标记，跳章时跳过 */
-        ESP_LOGW(TAG, "chapter %d empty/enc %s", index + 1, href);
+    storage_txn_t* txn = storage_txn_begin(path);
+    if (!txn) {
         goto done;
     }
     uint8_t* iob = (uint8_t*)heap_caps_malloc(8192, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA | MALLOC_CAP_8BIT);
@@ -1933,8 +1965,7 @@ bool epub_spine_file(epub_book_t* book, int index, char* path, size_t path_n, ui
         iob = (uint8_t*)psram_alloc(8192);
     }
     if (!iob) {
-        close(fd);
-        remove(path);
+        storage_txn_abort(txn);
         ESP_LOGW(TAG, "chapter %d no buffer", index + 1);
         goto done;
     }
@@ -1942,35 +1973,26 @@ bool epub_spine_file(epub_book_t* book, int index, char* path, size_t path_n, ui
     memset(&tb, 0, sizeof(tb));
     tb.buf = (char*)iob;
     tb.cap = 8192;
-    tb.fd = fd;
-    chapter_ctx_t ctx;
-    memset(&ctx, 0, sizeof(ctx));
+    tb.fd = 0; /* Stream mode; txn owns the actual file descriptor. */
+    tb.txn = txn;
     ctx.html.out = &tb;
 
     int64_t t0 = esp_timer_get_time();
     mz_bool ok = mz_zip_reader_extract_to_callback(book->zip, (mz_uint)zi, on_html_chunk, &ctx, 0);
-    if (ok && !ctx.mem_fail && !tb.io_err && !s_extract_cancel) {
+    if (ok && !ctx.mem_fail && !tb.io_err && !chapter_cancelled(&ctx)) {
         html_feed(&ctx.html, NULL, 0, true);
     }
-    tb_flush(&tb);
+    if (!ctx.cancelled) {
+        tb_flush(&tb);
+    }
     html_st_free(&ctx.html);
     free(iob);
-    close(fd);
-    if (!ok || ctx.mem_fail || tb.io_err || s_extract_cancel) {
-        ESP_LOGE(
-            TAG, "chapter %d extract failed zip_err=%d mem=%d io=%d cancel=%d", index + 1,
-            (int)mz_zip_get_last_error(book->zip), (int)ctx.mem_fail, (int)tb.io_err,
-            (int)s_extract_cancel
-        );
-        remove(path);
+    if (!ok || ctx.mem_fail || tb.io_err || chapter_cancelled(&ctx) || tb.total == 0) {
+        ESP_LOGW(TAG, "chapter %d extraction failed or has no text", index + 1);
+        storage_txn_abort(txn);
         goto done;
     }
-    if (tb.total == 0) {
-        /* 解出 HTML 但无可见文字（纯图页等）：留空标记跳过 */
-        ESP_LOGW(TAG, "chapter %d no text after strip %s", index + 1, href);
-        if (out_len) {
-            *out_len = 0;
-        }
+    if (!storage_txn_commit(txn)) {
         goto done;
     }
     if (out_len) {
@@ -1984,6 +2006,10 @@ bool epub_spine_file(epub_book_t* book, int index, char* path, size_t path_n, ui
 done:
     release_zip(book);
     return ok_out;
+}
+
+bool epub_spine_file(epub_book_t* book, int index, char* path, size_t path_n, uint32_t* out_len) {
+    return epub_spine_file_ex(book, index, path, path_n, out_len, NULL, NULL);
 }
 
 char* epub_load_spine(epub_book_t* book, int index, size_t* out_len) {
@@ -2055,6 +2081,7 @@ bool epub_load_pages(
     if (!book || !offs || max_n <= 0 || !page_file(book, index, layout, path, sizeof(path), false)) {
         return false;
     }
+    storage_txn_recover_path(path);
     FILE* f = fopen(path, "rb");
     if (!f) {
         return false;
@@ -2073,6 +2100,13 @@ bool epub_load_pages(
         return false;
     }
     fclose(f);
+    for (uint32_t i = 0; i < n; i++) {
+        if (offs[i] >= text_len || (i == 0 && offs[i] != 0) ||
+            (i > 0 && offs[i] <= offs[i - 1])) {
+            remove(path);
+            return false;
+        }
+    }
     if (out_n) {
         *out_n = (int)n;
     }
@@ -2080,30 +2114,30 @@ bool epub_load_pages(
     return true;
 }
 
+static bool publish_cache(
+    const char* path, const void* header, size_t header_size, const void* data, size_t data_size
+) {
+    storage_txn_t* txn = storage_txn_begin(path);
+    if (!txn) {
+        return false;
+    }
+    if (!storage_txn_write(txn, header, header_size) || !storage_txn_write(txn, data, data_size)) {
+        storage_txn_abort(txn);
+        return false;
+    }
+    return storage_txn_commit(txn);
+}
+
 bool epub_save_pages(
     epub_book_t* book, int index, uint32_t layout, uint32_t text_len, const uint32_t* offs, int n
 ) {
     char path[240];
-    if (!book || !offs || n <= 0 || !page_file(book, index, layout, path, sizeof(path), true)) {
+    if (!book || !offs || n <= 0 || n > EPUB_PAGES_MAX ||
+        !page_file(book, index, layout, path, sizeof(path), true)) {
         return false;
     }
-    FILE* f = fopen(path, "wb");
-    if (!f) {
-        return false;
-    }
-    uint32_t magic = 0x50475045u;
-    uint32_t lay = layout;
-    uint32_t tlen = text_len;
-    uint32_t nn = (uint32_t)n;
-    bool ok = fwrite(&magic, 4, 1, f) == 1 && fwrite(&lay, 4, 1, f) == 1 && fwrite(&tlen, 4, 1, f) == 1 &&
-              fwrite(&nn, 4, 1, f) == 1 && fwrite(offs, 4, (size_t)n, f) == (size_t)n;
-    fclose(f);
-    if (!ok) {
-        remove(path);
-        return false;
-    }
-    ESP_LOGI(TAG, "page cache write spine=%d pages=%d", index + 1, n);
-    return true;
+    uint32_t header[] = {0x50475045u, layout, text_len, (uint32_t)n};
+    return publish_cache(path, header, sizeof(header), offs, (size_t)n * sizeof(*offs));
 }
 
 bool epub_spine_page_count(epub_book_t* book, int index, uint32_t layout, int* out_n) {
@@ -2114,6 +2148,7 @@ bool epub_spine_page_count(epub_book_t* book, int index, uint32_t layout, int* o
     if (!book || !page_file(book, index, layout, path, sizeof(path), false)) {
         return false;
     }
+    storage_txn_recover_path(path);
     FILE* f = fopen(path, "rb");
     if (!f) {
         return false;
@@ -2151,6 +2186,7 @@ bool epub_load_book_pages(epub_book_t* book, uint32_t layout, uint16_t* counts, 
     if (!book || !counts || nspine <= 0 || !book_page_file(book, layout, path, sizeof(path), false)) {
         return false;
     }
+    storage_txn_recover_path(path);
     FILE* f = fopen(path, "rb");
     if (!f) {
         return false;
@@ -2173,23 +2209,10 @@ bool epub_load_book_pages(epub_book_t* book, uint32_t layout, uint16_t* counts, 
 
 bool epub_save_book_pages(epub_book_t* book, uint32_t layout, const uint16_t* counts, int nspine) {
     char path[240];
-    if (!book || !counts || nspine <= 0 || !book_page_file(book, layout, path, sizeof(path), true)) {
+    if (!book || !counts || nspine <= 0 || nspine != book->nspine ||
+        !book_page_file(book, layout, path, sizeof(path), true)) {
         return false;
     }
-    FILE* f = fopen(path, "wb");
-    if (!f) {
-        return false;
-    }
-    uint32_t magic = 0x424B5047u;
-    uint32_t lay = layout;
-    uint32_t ns = (uint32_t)nspine;
-    bool ok = fwrite(&magic, 4, 1, f) == 1 && fwrite(&lay, 4, 1, f) == 1 && fwrite(&ns, 4, 1, f) == 1 &&
-              fwrite(counts, 2, (size_t)nspine, f) == (size_t)nspine;
-    fclose(f);
-    if (!ok) {
-        remove(path);
-        return false;
-    }
-    ESP_LOGI(TAG, "book page counts saved spines=%d", nspine);
-    return true;
+    uint32_t header[] = {0x424B5047u, layout, (uint32_t)nspine};
+    return publish_cache(path, header, sizeof(header), counts, (size_t)nspine * sizeof(*counts));
 }

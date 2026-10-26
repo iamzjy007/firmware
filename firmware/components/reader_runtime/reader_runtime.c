@@ -7,6 +7,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 #include <freertos/task.h>
+#include <freertos/idf_additions.h>
 
 #include "book_ui.h"
 #include "buttons_adc.h"
@@ -18,6 +19,8 @@ enum {
 };
 
 static QueueHandle_t s_queue;
+/* Repeats are replaceable motion, never allowed to crowd out SELECT/BACK. */
+static QueueHandle_t s_repeat_queue;
 static reader_runtime_stats_t s_stats;
 
 static void counter_inc(uint32_t* value) {
@@ -33,8 +36,20 @@ bool reader_runtime_init(void) {
         ESP_LOGE(TAG, "command queue allocation failed");
         return false;
     }
+    s_repeat_queue = xQueueCreate(1, sizeof(reader_command_t));
+    if (!s_repeat_queue) {
+        reader_runtime_deinit();
+        return false;
+    }
     memset(&s_stats, 0, sizeof(s_stats));
     return true;
+}
+
+void reader_runtime_deinit(void) {
+    if (s_queue) vQueueDelete(s_queue);
+    if (s_repeat_queue) vQueueDelete(s_repeat_queue);
+    s_queue = NULL;
+    s_repeat_queue = NULL;
 }
 
 bool reader_runtime_post(const reader_command_t* command, uint32_t timeout_ms) {
@@ -42,6 +57,14 @@ bool reader_runtime_post(const reader_command_t* command, uint32_t timeout_ms) {
         return false;
     }
     TickType_t wait = timeout_ms == UINT32_MAX ? portMAX_DELAY : pdMS_TO_TICKS(timeout_ms);
+    if (command->gesture == READER_GESTURE_REPEAT) {
+        if (!s_repeat_queue || xQueueOverwrite(s_repeat_queue, command) != pdTRUE) {
+            counter_inc(&s_stats.dropped);
+            return false;
+        }
+        counter_inc(&s_stats.accepted);
+        return true;
+    }
     if (xQueueSend(s_queue, command, wait) != pdTRUE) {
         counter_inc(&s_stats.dropped);
         return false;
@@ -121,17 +144,25 @@ static bool dispatch(const reader_command_t* command) {
 void reader_runtime_run(void) {
     if (!s_queue && !reader_runtime_init()) {
         ESP_LOGE(TAG, "owner loop cannot start");
-        vTaskDelete(NULL);
+        vTaskDeleteWithCaps(NULL);
         return;
     }
     ESP_LOGI(TAG, "UI owner loop started queue=%d", READER_COMMAND_QUEUE_LENGTH);
     for (;;) {
         reader_command_t command;
-        if (xQueueReceive(s_queue, &command, portMAX_DELAY) != pdTRUE) {
-            continue;
+        bool received = xQueueReceive(s_queue, &command, pdMS_TO_TICKS(40)) == pdTRUE;
+        if (received) {
+            /* Do not replay held-key motion after a menu/page transition. */
+            xQueueReset(s_repeat_queue);
+        } else {
+            received = xQueueReceive(s_repeat_queue, &command, 0) == pdTRUE;
         }
-        dispatch(&command);
-        counter_inc(&s_stats.dispatched);
+        if (received) {
+            dispatch(&command);
+            counter_inc(&s_stats.dispatched);
+        }
+        /* Network completion and cancellation must progress without a key. */
+        book_ui_poll();
     }
 }
 

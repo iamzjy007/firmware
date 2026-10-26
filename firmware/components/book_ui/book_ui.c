@@ -27,6 +27,7 @@
 #include <time.h>
 
 #include <esp_heap_caps.h>
+#include <esp_attr.h>
 #include <esp_log.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
@@ -72,6 +73,8 @@ typedef enum {
     UI_JUMP,
     UI_SAVER,
     UI_SAVER_SET,
+    UI_OPEN,
+    UI_PREPARE,
 } ui_mode_t;
 
 typedef enum {
@@ -99,11 +102,11 @@ static EpdiyHighlevelState* s_hl;
 static int s_temp;
 static ui_mode_t s_mode = UI_LIST;
 
-static sdcard_book_t s_books[SDCARD_MAX_BOOKS];
+EXT_RAM_BSS_ATTR static sdcard_book_t s_books[SDCARD_MAX_BOOKS];
 static int s_book_count;
 static int s_book_sel;
 
-static sdcard_font_t s_fonts[SDCARD_MAX_FONTS];
+EXT_RAM_BSS_ATTR static sdcard_font_t s_fonts[SDCARD_MAX_FONTS];
 static int s_font_count;
 static int s_font_sel;
 
@@ -116,10 +119,30 @@ static bool s_show_font_tip;
 static reader_cfg_t s_cfg;
 static reader_cfg_t s_global;
 static char s_book_name[SDCARD_NAME_MAX];
+static bool s_bookmark_dirty;
+static int64_t s_bookmark_retry_us;
 static bool s_join_wrapped;
 static int s_setup_sel;
 static int s_sys_sel;
 static uint32_t s_prov_seen;
+static uint32_t s_radio_request;
+static sys_radio_request_t s_radio_request_kind;
+static uint32_t s_prov_start_request;
+static uint32_t s_prov_stop_request;
+static bool s_prov_leaving;
+static int64_t s_prov_success_ms;
+static uint32_t s_radio_seen;
+static TaskHandle_t s_open_task;
+EXT_RAM_BSS_ATTR static sdcard_book_t s_open_book;
+static epb_book_t* s_open_result;
+static bool s_open_done;
+static bool s_open_cancel;
+static uint32_t s_open_progress;
+static uint32_t s_open_phase;
+static int s_open_shown_pct = -1;
+static int64_t s_open_last_draw;
+static char s_open_error[96];
+static uint32_t s_prepare_request;
 static jump_kind_t s_jump_kind;
 static int s_jump_val;
 static int s_jump_max;
@@ -208,6 +231,13 @@ static void bind_epub_pages_lazy(void);
 static void txt_idx_task(void* arg);
 static void schedule_txt_index(void);
 static uint32_t layout_key(void);
+static bool pg_job_cancelled(job_handle_t handle, uint32_t key);
+
+typedef struct { job_handle_t handle; uint32_t key; } background_extract_t;
+static bool background_extract_cancel(void* user) {
+    background_extract_t* job = user;
+    return s_fg_pending || (job && pg_job_cancelled(job->handle, job->key));
+}
 
 static bool owner_task_ok(const char* api) {
     if (s_owner_task && xTaskGetCurrentTaskHandle() == s_owner_task) {
@@ -450,7 +480,8 @@ static void warm_task(void* arg) {
                 char path[224];
                 uint32_t n = 0;
                 int64_t t0 = esp_timer_get_time();
-                bool ok = epub_spine_file(s_epub, want, path, sizeof(path), &n);
+                bool ok = epub_spine_file_ex(s_epub, want, path, sizeof(path), &n,
+                                            background_extract_cancel, NULL);
                 ESP_LOGI(
                     TAG, "prefetch spine %d %s %u bytes %d ms", want + 1, ok ? "ok" : "skip",
                     (unsigned)n, (int)((esp_timer_get_time() - t0) / 1000)
@@ -459,7 +490,7 @@ static void warm_task(void* arg) {
             if (s_prefetch_spine == want) {
                 s_prefetch_spine = -1;
             }
-        } else if (s_warm_on && s_mode == UI_READ && doc_ready() && off < doc_len()) {
+        } else if (s_warm_on && !s_fg_pending && s_mode == UI_READ && doc_ready() && off < doc_len()) {
             int64_t t0 = esp_timer_get_time();
             /* 预排下一页：热字宽缓存；TXT 还顺带把下一窗口预取进来（readahead） */
             doc_draw_page(NULL, off);
@@ -541,11 +572,13 @@ static void persist_book(void) {
     }
     s_cfg.font_px = font_render_get_px();
     if (s_epub) {
-        s_cfg.offset = ((uint32_t)s_spine_i << 20) | ((uint32_t)s_page_stack[s_page_idx] & 0xFFFFFu);
+        reader_cfg_set_epub_position(&s_cfg, (uint32_t)s_spine_i, (uint32_t)s_page_stack[s_page_idx]);
     } else {
-        s_cfg.offset = (uint32_t)s_page_stack[s_page_idx];
+        reader_cfg_set_text_position(&s_cfg, s_epb ? READER_BOOKMARK_EPB : READER_BOOKMARK_TXT,
+                                     (uint32_t)s_page_stack[s_page_idx]);
     }
-    reader_cfg_save_book(s_book_name, &s_cfg);
+    s_bookmark_dirty = !reader_cfg_save_book(s_book_name, &s_cfg);
+    s_bookmark_retry_us = esp_timer_get_time() + 1000000;
 }
 
 /** 让后台索引任务退出当前书。调用方持有 s_draw_lock，任务取锁用超时轮询，不会死锁。 */
@@ -658,9 +691,12 @@ static bool ensure_poff(void) {
 }
 
 static void close_book(void) {
-    persist_book();
     stop_txt_index();
     stop_pg_count();
+    /* Cache writers may reject another transaction. Stop them before the
+     * final bookmark save, rather than silently losing the last page. */
+    persist_book();
+    if (s_bookmark_dirty) ESP_LOGW(TAG, "final bookmark save failed");
     txt_doc_close(&s_doc);
     s_page_idx = 0;
     s_next_offset = 0;
@@ -716,12 +752,15 @@ static void close_book(void) {
  * 目录与页表交给后台任务（有 SD 缓存则秒开）。
  */
 static bool open_txt(const sdcard_book_t* book) {
-    sys_radio_suspend();
+    if (!sys_radio_suspend()) {
+        snprintf(s_status, sizeof(s_status), "网络任务正在结束，请稍后重试");
+        return false;
+    }
     close_book(); /* 内含 prepare_memory_for_open */
     /* 开书前归还 BluFi 场景预留，保证大书解压水位 */
     sys_radio_blufi_hold_release();
     ensure_reading_font();
-    if (!ensure_chaps_cap(EPUB_TOC_MAX)) {
+    if (!ensure_chaps_cap(64)) {
         snprintf(s_status, sizeof(s_status), "内存不足");
         return false;
     }
@@ -753,7 +792,9 @@ static bool open_txt(const sdcard_book_t* book) {
 
     /* 目录：有缓存直接用，否则后台扫描 */
     int n = 0;
-    if (s_chaps && txt_toc_cache_load(&s_doc.src, s_chaps, EPUB_TOC_MAX, &n)) {
+    int cached_count = txt_toc_cache_count(&s_doc.src);
+    bool cache_room = cached_count >= 0 && ensure_chaps_cap(cached_count);
+    if (cache_room && txt_toc_cache_load(&s_doc.src, s_chaps, s_chaps_cap, &n)) {
         s_chap_count = n;
         s_toc_scanning = false;
     } else {
@@ -868,7 +909,10 @@ static bool advance_epub_chapter(int dir) {
 }
 
 static bool open_epub(const sdcard_book_t* book) {
-    sys_radio_suspend();
+    if (!sys_radio_suspend()) {
+        snprintf(s_status, sizeof(s_status), "网络任务正在结束，请稍后重试");
+        return false;
+    }
     close_book(); /* 内含 prepare_memory_for_open */
     /* 开书前归还 BluFi 场景预留，保证大书解压水位 */
     sys_radio_blufi_hold_release();
@@ -912,8 +956,9 @@ static bool open_epub(const sdcard_book_t* book) {
     }
     reader_cfg_t saved = s_global;
     reader_cfg_load_book(book->name, &saved);
-    int spine = (int)(saved.offset >> 20);
-    uint32_t pos = saved.offset & 0xFFFFFu;
+    uint32_t saved_spine = 0, pos = 0;
+    reader_cfg_get_epub_position(&saved, &saved_spine, &pos);
+    int spine = (int)saved_spine;
     if (spine < 0 || spine >= s_spine_n) {
         spine = 0;
         pos = 0;
@@ -946,19 +991,56 @@ static bool open_epub(const sdcard_book_t* book) {
     return true;
 }
 
-static bool open_epb(const sdcard_book_t* book) {
-    sys_radio_suspend();
+/* Only the worker touches the unfinished package; only the owner attaches it. */
+static bool open_progress(void* user, epb_open_phase_t phase, uint64_t done, uint64_t total) {
+    (void)user;
+    __atomic_store_n(&s_open_phase, (uint32_t)phase, __ATOMIC_RELAXED);
+    __atomic_store_n(&s_open_progress, total ? (uint32_t)(done * 100u / total) : 0,
+                     __ATOMIC_RELAXED);
+    return !__atomic_load_n(&s_open_cancel, __ATOMIC_ACQUIRE);
+}
+
+static void package_open_task(void* unused) {
+    (void)unused;
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        epb_book_t* result = epb_open_ex(s_open_book.path, open_progress, NULL);
+        snprintf(s_open_error, sizeof(s_open_error), "%s", result ? "" : epb_last_error());
+        s_open_result = result;
+        __atomic_store_n(&s_open_done, true, __ATOMIC_RELEASE);
+    }
+}
+
+static bool start_epb_open(const sdcard_book_t* book) {
+    if (!sys_radio_suspend()) {
+        snprintf(s_status, sizeof(s_status), "网络任务正在结束，请稍后重试");
+        return false;
+    }
     close_book();
     sys_radio_blufi_hold_release();
     ensure_reading_font();
-    snprintf(s_status, sizeof(s_status), "正在校验 EPB…");
-    draw_list();
-    int64_t started = esp_timer_get_time();
-    s_epb = epb_open(book->path);
-    if (!s_epb) {
-        snprintf(s_status, sizeof(s_status), "EPB失败:%s", epb_last_error());
+    if (!s_open_task && xTaskCreateWithCaps(package_open_task, "epb_open", 24 * 1024,
+            NULL, 2, &s_open_task, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
+        snprintf(s_status, sizeof(s_status), "EPB失败:任务内存不足");
         return false;
     }
+    s_open_book = *book;
+    s_open_result = NULL;
+    __atomic_store_n(&s_open_done, false, __ATOMIC_RELAXED);
+    __atomic_store_n(&s_open_cancel, false, __ATOMIC_RELEASE);
+    __atomic_store_n(&s_open_progress, 0, __ATOMIC_RELAXED);
+    __atomic_store_n(&s_open_phase, EPB_OPEN_PHASE_VERIFY, __ATOMIC_RELAXED);
+    s_open_shown_pct = -1;
+    s_open_last_draw = esp_timer_get_time();
+    snprintf(s_status, sizeof(s_status), "正在校验 EPB，长按SELECT取消");
+    s_mode = UI_OPEN;
+    saver_timer_stop();
+    draw_list();
+    xTaskNotifyGive(s_open_task);
+    return true;
+}
+
+static bool attach_epb(const sdcard_book_t* book) {
     uint32_t chapters = epb_chapter_count(s_epb);
     if (!ensure_chaps_cap((int)chapters)) {
         snprintf(s_status, sizeof(s_status), "EPB失败:目录内存不足");
@@ -1004,7 +1086,7 @@ static bool open_epb(const sdcard_book_t* book) {
     font_render_set_px(s_cfg.font_px);
     s_cfg.font_px = font_render_get_px();
     snprintf(s_book_name, sizeof(s_book_name), "%s", package_key);
-    snprintf(s_status, sizeof(s_status), "%s", book->name);
+    snprintf(s_status, sizeof(s_status), "%.*s", (int)sizeof(s_status) - 1, book->name);
     uint32_t position = s_cfg.offset;
     if (position < s_doc.src.body || position >= s_doc.src.size) {
         position = s_doc.src.body;
@@ -1017,10 +1099,7 @@ static bool open_epb(const sdcard_book_t* book) {
     s_toc_scanning = false;
     s_pg_pct = -1;
     schedule_txt_index();
-    ESP_LOGI(
-        TAG, "epb open %d ms chapters=%u cache=%s", (int)((esp_timer_get_time() - started) / 1000),
-        (unsigned)chapters, epb_text_path(s_epb)
-    );
+    ESP_LOGI(TAG, "epb opened chapters=%u cache=%s", (unsigned)chapters, epb_text_path(s_epb));
     return true;
 }
 
@@ -2340,135 +2419,105 @@ static void ensure_reading_font(void) {
 }
 
 static void enter_prov(void) {
-    /*
-     * BluFi 要大块连续 INTERNAL。开机已 defer FreeType、且不自动起 Wi-Fi。
-     * 流程：关书 → 卸 FT 改点阵 → 画配网页 → epd_deinit 腾渲染缓冲 → 启 BluFi。
-     * 读过书后再配网仍可能失败，需重启；开大书优先于读后配网。
-     */
     close_book();
     prepare_memory_for_open();
     font_render_park_for_radio();
-    if (s_rail_on) {
-        epd_poweroff();
-        s_rail_on = false;
-    }
     sys_radio_refresh_prov_name();
-    snprintf(s_status, sizeof(s_status), "正在启动配网");
+    s_prov_start_request = 0;
+    s_prov_stop_request = 0;
+    s_prov_success_ms = 0;
+    s_prov_leaving = false;
+    snprintf(s_status, sizeof(s_status), "正在启动配网，长按SELECT退出");
     s_mode = UI_PROV;
     draw_prov();
     epd_park_for_blufi();
-    /* 再清一次字形缓存（idempotent park），保证 radio worker 侧也能看到已卸 FT */
-    font_render_park_for_radio();
-    bool ok = sys_radio_start_prov();
-    snprintf(s_status, sizeof(s_status), "%s", ok ? "请用手机配网" : sys_radio_prov_status());
-    if (!ok) {
-        /*
-         * 失败时只用 1K LUT 刷错误页，避免立刻占回 64K 导致退出时无法恢复 FreeType。
-         * leave_prov 会再 deinit → 恢复字体 → 全量 64K init。
-         */
-        epd_init(&epd_board_seller_v7, &ED103TC2, EPD_LUT_1K);
-#ifdef CONFIG_APP_VCOM_MV
-        epd_set_vcom(CONFIG_APP_VCOM_MV);
-#else
-        epd_set_vcom(1230);
-#endif
-        epd_set_rotation((enum EpdRotation)(s_global.rotation & 3));
-        s_temp = (int)epd_ambient_temperature();
-        s_epd_parked = false;
-        s_rail_on = false;
-        log_internal_heap("epd error-1k");
+    if (!sys_radio_request(SYS_RADIO_PROV_START, &s_prov_start_request)) {
+        snprintf(s_status, sizeof(s_status), "配网任务繁忙，请稍后重试");
+        epd_unpark_after_blufi();
         draw_prov();
-        /* draw_prov 走 MODE_DU 会留高压；失败页画完立刻关掉，避免白灯常亮 */
-        epd_poweroff();
-        s_rail_on = false;
-    } else {
-        s_prov_seen = sys_radio_prov_seq();
-        ESP_LOGI(TAG, "BluFi up, epd stays parked until leave");
     }
 }
 
+/* Defer restoration until STOP has actually completed, including a queued START. */
 static void leave_prov(void) {
-    if (s_rail_on) {
-        epd_poweroff();
-        s_rail_on = false;
+    s_prov_leaving = true;
+    s_prov_success_ms = 0;
+    if (!s_prov_stop_request &&
+        !sys_radio_request(SYS_RADIO_PROV_STOP, &s_prov_stop_request)) {
+        snprintf(s_status, sizeof(s_status), "正在等待配网退出");
     }
-    if (sys_radio_prov_active()) {
-        sys_radio_stop_prov();
-    }
-    /*
-     * 恢复顺序很关键：FreeType 初始化也要内部 DRAM。
-     * 若失败路径已用 1K/64K 挂回显示，先卸掉再恢复字体，最后挂回 64K LUT。
-     */
-    if (!s_epd_parked) {
-        epd_deinit();
-        s_epd_parked = true;
-        log_internal_heap("epd re-park for font");
-    }
-    /* 未开书前尽量再握住连续块，方便不重启再进配网；开过书后通常拿不到，需重启。 */
-    sys_radio_blufi_hold_acquire();
+}
+
+static void finish_prov_leave(void) {
+    if (!s_epd_parked) epd_park_for_blufi();
+    /* Do not reserve a large dummy block while Wi-Fi/HTTP are live. */
     font_render_unpark_after_radio();
-    if (s_global.font_px > 0) {
-        font_render_set_px(s_global.font_px);
-    }
+    if (s_global.font_px > 0) font_render_set_px(s_global.font_px);
     s_cfg.font_px = font_render_get_px();
     epd_unpark_after_blufi();
-    snprintf(s_status, sizeof(s_status), "%s", sys_radio_wifi_text());
     s_mode = UI_SYS;
+    s_prov_leaving = false;
+    snprintf(s_status, sizeof(s_status), "%s", sys_radio_wifi_text());
     draw_sys();
-    /* draw_sys 用 MODE_DU 会留高压，退出配网后必须关掉，否则白灯常亮 */
-    epd_poweroff();
-    s_rail_on = false;
     board_seller_v7_force_poweroff();
+    s_rail_on = false;
 }
 
 static void maybe_refresh_prov(void) {
-    if (s_mode != UI_PROV) {
-        return;
+    if (s_mode != UI_PROV) return;
+    sys_radio_snapshot_t radio;
+    sys_radio_snapshot(&radio);
+    bool completed = false, ok = false;
+    if (s_prov_start_request &&
+        sys_radio_request_result(s_prov_start_request, &completed, &ok) && completed) {
+        sys_radio_snapshot(&radio);
+        s_prov_start_request = 0;
+        if (!ok && !s_prov_leaving && radio.resources_released && !net_http_stopping()) {
+            snprintf(s_status, sizeof(s_status), "%s", radio.prov_status);
+            epd_unpark_after_blufi();
+            draw_prov();
+        }
     }
-    uint32_t seq = sys_radio_prov_seq();
-    const bool success = (strcmp(sys_radio_prov_status(), "配网成功") == 0);
-    /*
-     * 成功后必须先给 BLE 留出时间把 WIFI_REP / "OK IP=..." 发给小程序，
-     * 立刻 stop_prov 会掐掉报文，手机只会反复看到 conn=2（连接中）。
-     */
-    static int64_t s_success_ms;
-    if (s_epd_parked && success) {
+    bool success = strcmp(radio.prov_status, "配网成功") == 0;
+    if (s_epd_parked && success && !s_prov_leaving && !s_prov_stop_request) {
         int64_t now = esp_timer_get_time() / 1000;
-        if (s_success_ms == 0) {
-            s_success_ms = now;
-            ESP_LOGI(TAG, "prov success: keep BluFi 2.5s for phone report");
-            return; /* 不推进 s_prov_seen，继续轮询 */
+        if (!s_prov_success_ms) s_prov_success_ms = now;
+        if (now - s_prov_success_ms >= 2500) {
+            sys_radio_request(SYS_RADIO_PROV_STOP, &s_prov_stop_request);
         }
-        if (now - s_success_ms < 2500) {
-            return;
+    } else if (!success) {
+        s_prov_success_ms = 0;
+    }
+    if (s_prov_leaving && !s_prov_stop_request) {
+        sys_radio_request(SYS_RADIO_PROV_STOP, &s_prov_stop_request);
+    }
+    if (s_prov_stop_request &&
+        sys_radio_request_result(s_prov_stop_request, &completed, &ok) && completed) {
+        sys_radio_snapshot(&radio);
+        s_prov_stop_request = 0;
+        if (ok && !radio.prov_active && radio.resources_released && !net_http_stopping()) {
+            s_prov_start_request = 0;
+            if (s_prov_leaving) {
+                finish_prov_leave();
+            } else {
+                epd_unpark_after_blufi();
+                snprintf(s_status, sizeof(s_status), "%s", radio.prov_status);
+                draw_prov();
+            }
+        } else {
+            /* Retry on a later owner tick, never tear down a live protocol. */
+            s_prov_success_ms = 0;
         }
-        s_success_ms = 0;
-        if (sys_radio_prov_active()) {
-            sys_radio_stop_prov();
-        }
+    }
+    if (s_epd_parked && !s_prov_start_request && !s_prov_stop_request &&
+        !s_prov_leaving && !radio.prov_active && !radio.busy && radio.resources_released &&
+        !net_http_stopping()) {
+        /* A timeout/error can stop provisioning without another button event. */
         epd_unpark_after_blufi();
-        snprintf(s_status, sizeof(s_status), "%s", sys_radio_wifi_text());
+        snprintf(s_status, sizeof(s_status), "%s", radio.prov_status);
         draw_prov();
-        epd_poweroff();
-        s_rail_on = false;
-        board_seller_v7_force_poweroff();
-        s_prov_seen = sys_radio_prov_seq();
-        ESP_LOGI(TAG, "prov success UI shown ip=%s", sys_radio_wifi_text());
-        return;
     }
-    if (seq == s_prov_seen) {
-        return;
-    }
-    if (s_epd_parked) {
-        s_prov_seen = seq;
-        return;
-    }
-    draw_prov();
-    if (success) {
-        epd_poweroff();
-        s_rail_on = false;
-        board_seller_v7_force_poweroff();
-    }
+    s_prov_seen = radio.prov_seq;
 }
 
 static void enter_fonts(void) {
@@ -2580,7 +2629,9 @@ static int count_one_spine(int index, uint32_t key, job_handle_t handle) {
 
     char path[224];
     uint32_t len = 0;
-    if (!epub_spine_file(s_epub, index, path, sizeof(path), &len) || len == 0) {
+    background_extract_t extract = {.handle = handle, .key = key};
+    if (!epub_spine_file_ex(s_epub, index, path, sizeof(path), &len,
+                            background_extract_cancel, &extract) || len == 0) {
         return 0;
     }
     if (pg_job_cancelled(handle, key)) {
@@ -2783,7 +2834,9 @@ static void pg_count_task(void* arg) {
                 s_prefetch_spine = -1;
                 char path[224];
                 uint32_t len = 0;
-                epub_spine_file(s_epub, pref, path, sizeof(path), &len);
+                background_extract_t extract = {.handle = handle, .key = key};
+                epub_spine_file_ex(s_epub, pref, path, sizeof(path), &len,
+                                   background_extract_cancel, &extract);
                 xSemaphoreGive(s_draw_lock);
                 vTaskDelay(pdMS_TO_TICKS(s_fg_pending ? 80 : 10));
                 continue;
@@ -2944,12 +2997,18 @@ typedef struct {
     txt_window_t* win;
     const txt_source_t* src;
     int count;
+    bool truncated;
 } toc_ctx_t;
 
 static bool toc_emit(void* user, size_t line_off, const char* title, size_t title_len) {
     toc_ctx_t* c = (toc_ctx_t*)user;
-    if (!s_chaps || c->count >= s_chaps_cap) {
-        return false;
+    if (c->count >= s_chaps_cap) {
+        int grow = s_chaps_cap < 64 ? 64 : s_chaps_cap * 2;
+        if (grow > EPUB_TOC_MAX) grow = EPUB_TOC_MAX;
+        if (c->count >= EPUB_TOC_MAX || !ensure_chaps_cap(grow)) {
+            c->truncated = true;
+            return false;
+        }
     }
     txt_chapter_t* ch = &s_chaps[c->count];
     ch->offset = txt_window_u2s(c->win, c->src, (uint32_t)line_off);
@@ -2977,7 +3036,7 @@ static void idx_scan_toc(txt_window_t* win, const txt_source_t* src, job_handle_
         }
         size_t done = txt_toc_scan(win->utf8, win->ulen, final, toc_emit, &ctx);
         xSemaphoreGive(s_draw_lock);
-        if (ctx.count >= s_chaps_cap || final) {
+        if (ctx.truncated || final) {
             break;
         }
         uint32_t next = (done > 0) ? txt_window_u2s(win, src, (uint32_t)done) : win->hi;
@@ -2992,9 +3051,10 @@ static void idx_scan_toc(txt_window_t* win, const txt_source_t* src, job_handle_
     if (job_control_should_cancel(s_idx_job, handle)) {
         return;
     }
-    s_toc_pct = 100;
+    s_toc_pct = ctx.truncated ? -1 : 100;
     s_toc_scanning = false;
-    txt_toc_cache_save(src, s_chaps, ctx.count);
+    if (!ctx.truncated) txt_toc_cache_save(src, s_chaps, ctx.count);
+    else ESP_LOGW(TAG, "toc incomplete: capacity/memory limit after %d chapters", ctx.count);
     ESP_LOGI(TAG, "toc scan %d chapters %d ms", ctx.count, (int)((esp_timer_get_time() - t0) / 1000));
 }
 
@@ -3529,6 +3589,7 @@ static bool menu_nudge_accel(int dir, int key, bool first) {
 }
 
 static bool on_key_locked(int key) {
+    if (s_mode == UI_OPEN || s_mode == UI_PREPARE) return true;
     if (s_mode == UI_LIST) {
         if (key == BTN_UP || key == BTN_DOWN) {
             if (net_http_books_dirty()) {
@@ -3543,15 +3604,14 @@ static bool on_key_locked(int key) {
                 draw_list();
                 return true;
             }
-            bool opened = book_is_epub(b) ? open_epub(b) : (book_is_epb(b) ? open_epb(b) : open_txt(b));
-            if (!opened) {
-                sys_radio_resume();
-                draw_list();
-                ESP_LOGW(TAG, "open failed status=%s", s_status);
-                return true;
+            s_open_book = *b;
+            if (sys_radio_request(SYS_RADIO_SUSPEND, &s_prepare_request)) {
+                s_mode = UI_PREPARE;
+                snprintf(s_status, sizeof(s_status), "正在结束网络任务，长按SELECT取消");
+            } else {
+                snprintf(s_status, sizeof(s_status), "网络任务繁忙，请稍后重试");
             }
-            s_mode = UI_READ;
-            draw_read();
+            draw_list();
             return true;
         }
     } else if (s_mode == UI_FONTS) {
@@ -3670,15 +3730,18 @@ static bool on_key_locked(int key) {
             }
             if (s_sys_sel == SYS_WIFI) {
                 /* 按实际是否已 start 切换，避免「待启」时点按变成关偏好 */
-                bool on = !sys_radio_wifi_started();
+                bool on = s_radio_request &&
+                    (s_radio_request_kind == SYS_RADIO_WIFI_ON || s_radio_request_kind == SYS_RADIO_WIFI_OFF)
+                    ? s_radio_request_kind != SYS_RADIO_WIFI_ON : !sys_radio_wifi_started();
                 snprintf(s_status, sizeof(s_status), on ? "正在打开 Wi-Fi" : "正在关闭 Wi-Fi");
                 draw_sys();
                 if (s_rail_on) {
                     epd_poweroff();
                     s_rail_on = false;
                 }
-                bool ok = sys_radio_set_wifi(on);
-                snprintf(s_status, sizeof(s_status), ok ? sys_radio_wifi_text() : "Wi-Fi 失败");
+                s_radio_request_kind = on ? SYS_RADIO_WIFI_ON : SYS_RADIO_WIFI_OFF;
+                bool ok = sys_radio_request(s_radio_request_kind, &s_radio_request);
+                if (!ok) snprintf(s_status, sizeof(s_status), "无线任务繁忙，请稍后重试");
                 draw_sys();
                 return true;
             }
@@ -3687,15 +3750,18 @@ static bool on_key_locked(int key) {
                 return true;
             }
             if (s_sys_sel == SYS_BT) {
-                bool on = !sys_radio_bt_started();
+                bool on = s_radio_request &&
+                    (s_radio_request_kind == SYS_RADIO_BT_ON || s_radio_request_kind == SYS_RADIO_BT_OFF)
+                    ? s_radio_request_kind != SYS_RADIO_BT_ON : !sys_radio_bt_started();
                 snprintf(s_status, sizeof(s_status), on ? "正在打开蓝牙" : "正在关闭蓝牙");
                 draw_sys();
                 if (s_rail_on) {
                     epd_poweroff();
                     s_rail_on = false;
                 }
-                bool ok = sys_radio_set_bt(on);
-                snprintf(s_status, sizeof(s_status), ok ? sys_radio_bt_text() : "蓝牙失败");
+                s_radio_request_kind = on ? SYS_RADIO_BT_ON : SYS_RADIO_BT_OFF;
+                bool ok = sys_radio_request(s_radio_request_kind, &s_radio_request);
+                if (!ok) snprintf(s_status, sizeof(s_status), "无线任务繁忙，请稍后重试");
                 draw_sys();
                 return true;
             }
@@ -3844,6 +3910,24 @@ static bool on_key_locked(int key) {
 }
 
 static bool on_long_locked(int key) {
+    if (s_mode == UI_PREPARE) {
+        if (key == BTN_SELECT) {
+            s_prepare_request = 0;
+            sys_radio_resume(); /* Cancels both queued and pending SUSPEND requests. */
+            s_mode = UI_LIST;
+            snprintf(s_status, sizeof(s_status), "已取消打开");
+            draw_list();
+        }
+        return true;
+    }
+    if (s_mode == UI_OPEN) {
+        if (key == BTN_SELECT) {
+            __atomic_store_n(&s_open_cancel, true, __ATOMIC_RELEASE);
+            snprintf(s_status, sizeof(s_status), "正在取消，请稍候");
+            draw_list();
+        }
+        return true;
+    }
     if (s_mode == UI_PROV) {
         maybe_refresh_prov();
         if (key == BTN_SELECT) {
@@ -3956,6 +4040,96 @@ static bool on_long_locked(int key) {
         return true;
     }
     return false;
+}
+
+void book_ui_poll(void) {
+    if (!owner_task_ok("book_ui_poll")) return;
+    if (s_draw_lock && xSemaphoreTake(s_draw_lock, 0) != pdTRUE) return;
+    if (s_bookmark_dirty && doc_ready() && esp_timer_get_time() >= s_bookmark_retry_us) {
+        persist_book();
+    }
+    if (s_mode == UI_PREPARE && s_prepare_request) {
+        bool completed = false, ok = false;
+        bool known = sys_radio_request_result(s_prepare_request, &completed, &ok);
+        if (!known || completed) {
+            s_prepare_request = 0;
+            if (!known || !ok) {
+                s_mode = UI_LIST;
+                snprintf(s_status, sizeof(s_status), "网络任务未结束，请稍后重试");
+                sys_radio_resume();
+                draw_list();
+            } else if (book_is_epb(&s_open_book)) {
+                if (!start_epb_open(&s_open_book)) {
+                    s_mode = UI_LIST;
+                    sys_radio_resume();
+                    draw_list();
+                }
+            } else {
+                bool opened = book_is_epub(&s_open_book) ? open_epub(&s_open_book) : open_txt(&s_open_book);
+                s_mode = opened ? UI_READ : UI_LIST;
+                if (opened) draw_read();
+                else { sys_radio_resume(); draw_list(); }
+            }
+        }
+    }
+    if (s_mode == UI_OPEN) {
+        if (__atomic_load_n(&s_open_done, __ATOMIC_ACQUIRE)) {
+            bool cancelled = __atomic_load_n(&s_open_cancel, __ATOMIC_ACQUIRE);
+            epb_book_t* result = s_open_result;
+            s_open_result = NULL;
+            __atomic_store_n(&s_open_done, false, __ATOMIC_RELAXED);
+            if (cancelled || !result) {
+                if (result) epb_close(result);
+                s_mode = UI_LIST;
+                snprintf(s_status, sizeof(s_status), cancelled ? "已取消打开" : "EPB失败:%.96s", s_open_error);
+                sys_radio_resume();
+                draw_list();
+            } else {
+                s_epb = result;
+                if (attach_epb(&s_open_book)) {
+                    s_mode = UI_READ;
+                    draw_read();
+                } else {
+                    s_mode = UI_LIST;
+                    sys_radio_resume();
+                    draw_list();
+                }
+            }
+        } else {
+            uint32_t pct = __atomic_load_n(&s_open_progress, __ATOMIC_RELAXED);
+            int64_t now = esp_timer_get_time();
+            if ((int)pct != s_open_shown_pct && now - s_open_last_draw >= 1500000 &&
+                !__atomic_load_n(&s_open_cancel, __ATOMIC_ACQUIRE)) {
+                s_open_shown_pct = (int)pct;
+                s_open_last_draw = now;
+                snprintf(s_status, sizeof(s_status), "%s %u%%，长按SELECT取消",
+                    __atomic_load_n(&s_open_phase, __ATOMIC_RELAXED) == EPB_OPEN_PHASE_VERIFY
+                    ? "校验中" : "准备正文", (unsigned)pct);
+                draw_list();
+            }
+        }
+    }
+    maybe_refresh_prov();
+    sys_radio_snapshot_t radio;
+    sys_radio_snapshot(&radio);
+    if (s_radio_request) {
+        bool completed = false, ok = false;
+        if (!sys_radio_request_result(s_radio_request, &completed, &ok) || completed) {
+            s_radio_request = 0;
+            if (s_mode == UI_SYS) {
+                snprintf(s_status, sizeof(s_status), "%s", ok ? radio.wifi_text : "操作未完成，请重试");
+                draw_sys();
+            }
+        }
+    }
+    if (s_radio_seen != radio.state_seq) {
+        s_radio_seen = radio.state_seq;
+        if (s_mode == UI_SYS && !s_radio_request) {
+            snprintf(s_status, sizeof(s_status), "%s", radio.wifi_text);
+            draw_sys();
+        }
+    }
+    if (s_draw_lock) xSemaphoreGive(s_draw_lock);
 }
 
 static void fg_lock(void) {

@@ -45,10 +45,9 @@ const parseTLVWithLoop = (arr) => {
   let i = 0;
   while (i < arr.length) {
     const type = arr[i];
+    if (i + 2 > arr.length) throw new Error('Truncated BluFi TLV header');
     const len = arr[i + 1];
-    if (i + 2 + len > arr.length) {
-      break;
-    }
+    if (i + 2 + len > arr.length) throw new Error('Truncated BluFi TLV value');
     const data = [];
     for (let j = 0; j < len; j++) {
       data.push(arr[i + 2 + j]);

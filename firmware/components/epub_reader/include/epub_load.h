@@ -38,7 +38,8 @@ void epub_close(epub_book_t* book);
 void epub_release_zip(epub_book_t* book);
 /** UI 已把目录拷到自己的缓冲后可释放 book 内 toc，省下最高约数百 KB。 */
 void epub_release_toc(epub_book_t* book);
-/** 打断正在进行的章节解压（关书时调用）。 */
+/** Interrupt in-flight legacy extractions. Later attempts are unaffected.
+ * New background jobs should use their own cancellation callback below. */
 void epub_cancel_extract(void);
 int epub_spine_count(const epub_book_t* book);
 
@@ -57,6 +58,15 @@ bool epub_toc_get(const epub_book_t* book, int i, uint32_t* spine, char* title, 
  * 该文件可直接交给 txt_source 按需分页阅读。空章或失败返回 false。
  */
 bool epub_spine_file(epub_book_t* book, int index, char* path, size_t path_n, uint32_t* out_len);
+/** Return true to cancel this extraction. Checked before work, between ZIP
+ * output chunks, and before publication. A cancelled temporary file is aborted;
+ * book remains valid and a subsequent attempt may retry. Calls for a given
+ * book must remain serialized by its owner. */
+typedef bool (*epub_extract_cancel_fn)(void* user);
+bool epub_spine_file_ex(
+    epub_book_t* book, int index, char* path, size_t path_n, uint32_t* out_len,
+    epub_extract_cancel_fn cancel, void* user
+);
 
 /** 兼容接口：整章读进 PSRAM，调用方 free。空章或失败返回 NULL。 */
 char* epub_load_spine(epub_book_t* book, int index, size_t* out_len);

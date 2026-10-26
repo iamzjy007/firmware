@@ -12,9 +12,12 @@ int blufi_aes_encrypt(uint8_t iv8, uint8_t* crypt_data, int crypt_len);
 int blufi_aes_decrypt(uint8_t iv8, uint8_t* crypt_data, int crypt_len);
 uint16_t blufi_crc_checksum(uint8_t iv8, uint8_t* data, int len);
 
+void blufi_security_prepare(void);
 esp_err_t blufi_security_init(void);
 void blufi_security_deinit(void);
 
 esp_err_t net_blufi_host_and_cb_init(esp_blufi_callbacks_t* callbacks);
 esp_err_t net_blufi_host_deinit(void);
 void net_blufi_set_device_name(const char* name);
+void net_blufi_host_profile_event(bool initialized, bool ok);
+bool net_blufi_host_healthy(void);

@@ -41,6 +41,8 @@ typedef struct {
 
 /** Create the bounded command queue. Safe to call more than once. */
 bool reader_runtime_init(void);
+/** Only before producers/owner start, for initialization rollback. */
+void reader_runtime_deinit(void);
 
 /**
  * Submit a command without exposing FreeRTOS types in the public API.

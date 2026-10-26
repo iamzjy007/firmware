@@ -2,7 +2,7 @@
   "name": "epdiy-blufi-uniapp",
   "version": "1.0.0",
   "description": "EPDIY BluFi provisioning for WeChat mini-program via uni-app",
-  "scripts": {},
+  "scripts": {"test": "node --test tests/*.test.js"},
   "dependencies": {},
   "uni-app": {
     "scripts": {}

@@ -12,8 +12,14 @@ extern "C" {
 
 #define NET_HTTP_PORT 80
 
-void net_http_start(void);
-void net_http_stop(void);
+/** False means allocation/registration failure or a previous stop is pending. */
+bool net_http_start(void);
+/** Requests cancellation. First call waits at most 3 seconds; retries are nonblocking.
+ * False means live requests/resources remain: do not deinitialize Wi-Fi yet. */
+bool net_http_stop(void);
+bool net_http_stopping(void);
+bool net_http_stop_ready(void);
+bool net_http_transfer_busy(void);
 bool net_http_running(void);
 void net_http_set_pairing_enabled(bool enabled);
 void net_http_confirm_ota(void);
