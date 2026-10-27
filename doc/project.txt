@@ -1,0 +1,197 @@
+
+
+我把三个问题分别查证了一遍（官方 epd_board_v7_raw.c、epd_board.h 接口、E Ink 的 ED103TC2 正式规格书、epdiy 官方 Discussion #359 / #350 / Issue #346），结论如下。
+
+一、内容合规与渠道：你的方案是“更隐蔽”，不是“更合规”
+先说结论：编号 + 外部 H5 对照表 + 用户自传的组合，能降低被静态审核发现的概率，但一旦被发现，后果比正常申报更重。几点客观情况：
+
+小程序审核不只是上架时看一眼。后续靠用户投诉、内容关键词扫描、定期抽查；“资源编号 + 站外对照表”是网盘/影视灰产用烂了的模式，审核员一看就懂，属于“规避审核”定性，平台惯例是主体永久封禁，连带同主体下其他小程序。
+那个 H5 对照页本身就是“通过互联网传播宗教信息”，监管范围没变，只是从小程序挪到了网页。
+用户自传（UGC）在法律上能拉开一点距离，但平台方仍有内容审核义务；如果产品的用途一眼可见就是读经器，“中立平台”的辩护站不住。
+故意隐蔽本身会成为主观意图的证据。遇到检查时，“不知道要许可”和“知道所以藏起来”是两种处理力度。
+真正能站住的结构（也是我在计划书里路线二的展开）：
+
+层	做法	为什么站得住
+小程序
+如实申报为“电子墨水屏阅读器/日历相框配套工具”，只做绑定、配网、字号排版、日历/图片设置、导入用户自己的文件（TXT/EPUB 本地上传到自己的设备）
+功能与申报一致，没有书城、没有内容分发
+内容
+设备出厂不预装受限内容；典籍通过 合法登记的教会/两会渠道 以 SD 卡或局域网方式提供，内容由他们供给并负责
+你卖硬件，内容方有资质；圣经电子文本的复制发行不由你做
+联网
+只做 OTA、每日日历/图片（非宗教通用素材也可）、会众同步的“书章节坐标”（三个数字，不含正文）
+传输的是位置索引，不是经文内容
+海外版
+书城、预装、音频全开
+无此监管
+注意：批量把圣经文本刻进 SD 卡当商品卖，即使线下，也是出版物复制发行行为，这一步必须由有资质的合作方来做，你只提供“空卡 + 导入工具”。我不是律师，上面是工程和产品角度的判断，Phase 0 那次法律咨询请务必做。
+
+二、工程怎么重构：不是“屏蔽 pca9555”，而是“写一个自己的板级定义”
+在 epdiy 2.1.3 里，板子是一个 EpdBoardDefinition 结构体，通过 epd_init(&board, &display, lut) 传进去（见 epd_board.h 第 30–87 行）。不用改库里任何文件，在应用侧新建一个板级文件即可。卖家那种在库里注释 pca9555 的做法是 v2.0.0 时代的土办法，不要沿用。
+
+2.1 工程结构
+firmware/
+  CMakeLists.txt              # 标准 IDF 工程
+  idf_component.yml           # 或 components/epdiy 用 git submodule 指向官方 2.1.3
+  sdkconfig.defaults.esp32s3  # 直接拷 epdiy/examples/demo/sdkconfig.defaults.esp32s3（8MB 八线 PSRAM、16MB Flash）
+  components/
+    board_seller_v7/          # 自定义板级：卖家改板
+      epd_board_seller_v7.c
+      board_seller_v7.h
+      CMakeLists.txt          # idf_component_register(SRCS ... REQUIRES epdiy driver)
+    displays_custom/          # ED103TC2 定义
+  main/
+    main.c                    # 先用官方 demo 的 main.c 改两行
+vendor/
+  seller_epdiy2/              # 卖家 epdiy2 与示例只读归档，作为引脚依据
+2.2 自定义板级文件要点（以 epd_board_v7_raw.c 为模板）
+v7_raw 是官方“无 IO 扩展、GPIO 直控”的精简 V7，正是卖家板的形态，但它只有 8 根数据线，要扩到 16 根。按卖家 epdiy2/src/board/epd_board_v7.c 的定义：
+
+// epd_board_seller_v7.c  —— 关键差异部分
+#define D0  GPIO_NUM_5    // 与官方 V7 完全反序
+#define D1  GPIO_NUM_6
+#define D2  GPIO_NUM_7
+#define D3  GPIO_NUM_15
+#define D4  GPIO_NUM_16
+#define D5  GPIO_NUM_17
+#define D6  GPIO_NUM_18
+#define D7  GPIO_NUM_8
+#define D8  GPIO_NUM_9
+#define D9  GPIO_NUM_10
+#define D10 GPIO_NUM_11
+#define D11 GPIO_NUM_12
+#define D12 GPIO_NUM_13
+#define D13 GPIO_NUM_14
+#define D14 GPIO_NUM_21
+#define D15 GPIO_NUM_47
+#define CKH GPIO_NUM_4
+#define CKV GPIO_NUM_48   // 官方 V7 是 42
+#define STH GPIO_NUM_41   // 官方 V7 是 45
+#define LEH GPIO_NUM_42   // 官方 V7 是 48
+#define STV GPIO_NUM_45   // 官方 V7 是 41
+#define EPD_PWR_EN GPIO_NUM_46   // 卖家用 digitalWrite(46,1) 开高压
+static lcd_bus_config_t lcd_config = {
+    .clock = CKH, .ckv = CKV, .leh = LEH, .start_pulse = STH, .stv = STV,
+    .data = { D0, D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15 },
+};
+static void board_init(uint32_t epd_row_width, const EpdInitConfig* cfg) {
+    gpio_hold_dis(CKH);
+    gpio_set_direction(EPD_PWR_EN, GPIO_MODE_OUTPUT);
+    gpio_set_level(EPD_PWR_EN, 0);
+    // 第一版不初始化 I2C；确认板上有 TPS65185 且 SDA/SCL 接到 39/40 后再加回 epd_board_i2c_init()
+    const EpdDisplay_t* d = epd_get_display();
+    LcdEpdConfig_t lc = {
+        .pixel_clock = d->bus_speed * 1000 * 1000,
+        .ckv_high_time = 60, .line_front_porch = 4, .le_high_time = 4,
+        .bus_width = d->bus_width, .bus = lcd_config,
+    };
+    epd_lcd_init(&lc, d->width, d->height);
+}
+static void board_set_ctrl(epd_ctrl_state_t* s, const epd_ctrl_state_t* const m) {
+    // 卖家板的 OE/MODE 没有 GPIO 可控（卖家代码里全部注掉仍能显示 → 硬件已固定接法），保持空实现
+}
+static void board_poweron(epd_ctrl_state_t* s) {
+    s->ep_stv = true; s->ep_mode = true; s->ep_output_enable = true;
+    gpio_set_level(EPD_PWR_EN, 1);
+    vTaskDelay(pdMS_TO_TICKS(50));       // 不要保留卖家那个 500 次 tps_read_register 循环
+}
+static void board_poweroff(epd_ctrl_state_t* s) {
+    s->ep_stv = false; s->ep_mode = false; s->ep_output_enable = false;
+    gpio_set_level(EPD_PWR_EN, 0);
+}
+static float board_temperature(void) { return 20.0f; }   // 后续接 TPS 或 NTC
+static void  board_set_vcom(int mv)  { /* 见第三节：I2C 通了才有意义 */ }
+const EpdBoardDefinition epd_board_seller_v7 = {
+    .init = board_init, .deinit = board_deinit, .set_ctrl = board_set_ctrl,
+    .poweron = board_poweron, .poweroff = board_poweroff,
+    .get_temperature = board_temperature, .set_vcom = board_set_vcom,
+};
+// ED103TC2 定义：以官方 ED078KC1（同 1872×1404、16 bit）为起点
+const EpdDisplay_t ED103TC2 = {
+    .width = 1872, .height = 1404,
+    .bus_width = 16,
+    .bus_speed = 11,                         // 规格书 XCL 典型 20 MHz、SDCK 33 MHz，S3 先保守
+    .default_waveform = &epdiy_ED047TC2,     // 首选，见第三节
+    .display_type = DISPLAY_TYPE_GENERIC,
+};
+main.c 直接拿 epdiy/examples/demo/main/main.c，把 epd_init(&DEMO_BOARD, &ED097TC2, EPD_LUT_64K) 改成 epd_init(&epd_board_seller_v7, &ED103TC2, EPD_LUT_64K) 即可。
+
+2.3 将来换自研板
+如果自研板沿用官方 V7 引脚与 PCA9555/TPS65185 接法（我在计划书 5.7 建议这样做），换板只是把 &epd_board_seller_v7 换成 &epd_board_v7，删掉 board_seller_v7 组件，业务代码零改动。若自研板另有取舍（比如去掉 PCA9555 改 GPIO 直控），再写一份 epd_board_ours_v1.c，仍然不动库。这也是把板级定义放在应用侧的意义。
+
+三、VCOM 与波形：查证结果
+3.1 排线标签
+标签内容	含义
+-1.23
+就是该片屏出厂标定的 VCOM = −1.23 V。E Ink 规格书原文：“Vcom is recommended to be set in the range of assigned value ± 0.1 V”。epdiy 的 epd_set_vcom() 取绝对值毫伏，所以 epd_set_vcom(1230) 是对的。
+VB3300-KCD
+E Ink 对该 10.3″ 面板/膜材的产品代码（E Ink 官方 10.3″ ICE 套件用的是 VB3300-KCA，KCD 是同系列另一版）。厂商的 .wbf 波形文件按这个代码匹配，向卖家要波形时报这个号。
+R454 / U2-E8Y
+批次/序列号，无需理会。
+但在卖家这块板上，epd_set_vcom() 大概率不起作用：卖家 epd_board_v7.c 里 i2c_param_config、i2c_driver_install、tps_set_vcom 全部被注释，官方 demo 里的 epd_set_vcom(1560) 只是残留。做两步确认：
+
+看板子：找有没有丝印 TPS65185 的芯片，有没有电位器（可调电阻）。卖家说“引出了 IIC 接口”，说明 GPIO39/40 可能只是留给用户的空 I2C，不一定接到 TPS。
+在自定义板级里加回 epd_board_i2c_init()，跑一次 I2C 扫描，地址 0x68 有应答 → TPS 可控，tps_set_vcom(1230) 生效；无应答 → 只能调电位器。
+调电位器的方法：参考 examples/calibration_helper（上电后 epd_poweron() 停住），用万用表测 FPC 第 10 脚 VCOM（或板上 VCOM 测试点）对 GND，旋到 −1.23 V ±0.05 V。校准前后各拍一张 16 级灰阶图对比，把最终值写进项目记录。
+
+3.2 波形：卖家其实没有“暗示 ED097TC2”
+卖家截图里用 epdiy_ED097TC2 的是 ES080FC（1800×600），ES108FC 用的是 ED047TC1，ED060KD1 用 ED060SCT——没有任何一条针对 ED103TC2。查到的社区一手信息：
+
+官方 Discussion #359（ED103TC2 专帖，2024‑09 至 2026‑03）：有人在 V7 上用 16 bit 设置点亮了，但“试了多种内置波形，灰阶不全、图像发灰”。
+Discussion #350：同为 Carta 1200 世代的 ED060KD1，试遍内置波形后 ED047TC2 效果正确（作者评价“最慢但最稳”）。
+Issue #346：V7 的 LCD 驱动方式与 V5 不同，很多老波形在 V7 上偏淡，官方建议先试 ED047TC2。
+官方 displays.c 中唯一同分辩率、同 16 bit 的 ED078KC1 用的就是 ED047TC2。
+所以测试顺序：epdiy_ED047TC2 → epdiy_ED097TC2 → epdiy_ED060XC3。ED097TC2 可以试（它最快，DISPLAY_TYPE_ED097TC2 标志会缩短保持时间），但期望值要放低。判断标准用 examples/grayscale_test：16 级灰阶条应单调、最末一级纯白、无明显残影。
+
+如果三种内置波形都达不到你要的灰阶质量（#359 的人就卡在这里），终极方案是拿到 VB3300-KCD 对应的 .wbf 文件，用 inkwave（fread‑ink 项目，vroland 有支持 JSON 导出的分支）转成 JSON，再 python scripts/waveform_hdrgen.py epdiy_ED103TC2 < wf.json > epdiy_ED103TC2.h。V7 需要恒定帧时序，官方也推荐厂商波形优先于内置波形。向卖家/屏供应商要 .wbf 这件事建议现在就问。
+
+四、点亮步骤与注意点
+上电前（这一步最重要，错了屏就废）
+
+确认手上的转接板是卖家专配 ED103TC2 的那块（devBoard.txt 写明 ED103TC2“有转接板”）。#359 明确说 ED103TC2 的 40 pin 相对 V7 接口要 1↔40 反序，转接板就是干这个的；不要用别的屏的转接板凑。
+对照规格书核对方向：FPC 第 1 脚是 VGL（−20 V）、第 3 脚 VGH（+28 V），接反会把 28 V 灌进数据线。翻盖式座子插到底、压平、再扣锁。
+绝不带电插拔 FPC；每次插拔前断电、等 10 秒。
+第一次上电不接屏，先烧 hello_world 确认串口、PSRAM（heap_caps_print_heap_info(MALLOC_CAP_SPIRAM) 应看到约 8 MB）。ED103TC2 一张 4 bit 帧缓冲就是 1.3 MB，高层 API 要两张加差分缓存，没有 PSRAM 直接分配失败。
+软件顺序
+
+ESP‑IDF 5.3（VS Code 插件安装即可），不用 Arduino。README 明说 V7 在 Arduino 下刷新明显更慢（改不了缓存配置）。
+拷 examples/demo 的 sdkconfig.defaults.esp32s3，确认 CONFIG_SPIRAM_MODE_OCT=y、CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y。
+板级文件 + ED103TC2 定义 + demo main.c，bus_speed = 11、波形 ED047TC2，先跑 epd_clear()：屏应闪几次后变全白。全白都出不来 → 查 GPIO46 是否真的是高压使能、epd_poweron() 后用表量 FPC 第 36 脚 VPOS 应有 +15 V。
+跑 grayscale_test，校 VCOM，换波形对比，拍照存档。
+稳定后用 epd_set_lcd_pixel_clock_MHz() 逐步试 13 / 15 / 17（规格书 XCL 周期最小 16.67 ns，即上限 60 MHz，S3 的瓶颈在 PSRAM 带宽，不在屏）。花屏/错位就退一档。
+其他坑
+
+GPIO46 是 S3 的 strapping 引脚，启动时必须为低。卖家板已经这样用，说明硬件有下拉；自研板请不要再用 46 做电源使能。
+卖家代码把温度写死 20 ℃。冬天室温 10 ℃ 以下时残影会明显加重；短期可在 UI 里给个“冬季模式”换温区，长期在自研板上接 TPS 读温。
+epd_board_set_ctrl 为空意味着 OE/MODE 由硬件固定。如果全刷正常但局刷有条纹，优先怀疑这两根线的固定接法，用表量 FPC 第 6 脚 MODE、第 33 脚 XOE。
+深睡前调用 epd_poweroff() 再 epd_deinit()，并 gpio_hold_en(CKH)（v7_raw 在 init 里有对应的 gpio_hold_dis），否则休眠时屏会漏电、慢慢变灰。
+备一块屏。高压调试阶段烧屏是常见事故，一块 ED103TC2 现在不好买（卖家显示缺货）。
+要不要我直接把 firmware/ 骨架（CMake、sdkconfig、板级组件、ED103TC2 定义、改好的 demo main.c）在工作区搭出来？搭好后你只需要装 IDF、插板、idf.py flash monitor
+
+工程已建好，位于 d:\private\book\ebook\bible\epdiy\firmware\，基于官方 epdiy 2.1.3（直接引用同级 ../epdiy 目录），完全不依赖卖家的 Arduino 老库。
+
+工程结构
+firmware/
+├── CMakeLists.txt / sdkconfig.defaults      # S3 R8N16：16MB Flash + 8MB Octal PSRAM
+├── main/main.c + Kconfig.projbuild          # 7 阶段点亮/波形验证程序
+└── components/
+    ├── board_seller_v7/                     # 卖家板板级定义
+    └── display_ed103tc2/                    # ED103TC2 屏定义
+关键设计
+板级 epd_board_seller_v7.c（以官方 epd_board_v7_raw.c 为模板）
+
+一个重要修正：我重新比对了官方 2.1.3 的 epd_board_v7.c，卖家板的 D0–D15、CKV/STH/LEH/STV/CKH 引脚与官方 V7 完全一致（之前计划书里说"反序"是对照了实验性的 epd_board_v7_103.c，那个才是反序的）。真正的差异只有三点：无 PCA9555、I2C 未接、GPIO46 直控高压。
+set_ctrl() 为空实现（OE/MODE 硬件固定），上电/断电只操作 GPIO46。
+TPS65185 I2C 做成 menuconfig 可选项，默认关。打开后会先 i2c_master_probe(0x68)，成功才写 VCOM/读温度，失败自动回退不会像卖家库那样卡 5 秒。这样你可以直接在板上验证"VCOM 到底是电位器还是软件控"。
+屏定义 ED103TC2：1872×1404、16bit、11 MHz（与官方同分辩率的 ED103MC2/ED078KC1 一致）。波形通过 menuconfig 切换：ED097TC2（默认，卖家暗示）/ ED047TC2 / ED133UT2 / Custom（拿到 .wbf 后按 waveforms/README.md 转成头文件即可，代码不用改）。镜像、总线速度也可配。
+
+测试程序 main.c：CLEAR → 16 级灰阶条 → 边框/对角线/四角 TL·TR·BL·BR 标记 → 文字 → DU 局刷进度条 → 棋盘格 → 全清。每阶段串口打印 [STAGE n] 和预期现象，出错时对 0x400/0x80/0x100 三个常见错误码给出直接的调整建议。
+
+上板前需要你做的
+本机没装 ESP-IDF（IDF_PATH 为空）。装 v5.3.x 或 v5.4.x Windows 离线安装器，步骤和命令在 firmware/README.md 第 1–2 节。
+先用万用表把板上电位器的 VCOM 调到 -1.23 V 再接屏。
+idf.py set-target esp32s3 && idf.py build && idf.py -p COMx flash monitor。
+对照 README 第 5 节的"现象 ↔ 怀疑点"表逐阶段排查。
+说明
+本机没有任何 C 编译器，代码没能实际编译过；我逐行核对过 epdiy 2.1.3 的 API（EpdBoardDefinition、LcdEpdConfig_t、epd_board_i2c_init、i2c_master_probe 等），首次 idf.py build 若有零星报错发我日志即可。
+用户规则要求的 PID 头服务（tools/mcpserver/get_work_id.py 与 add-pid MCP）在本工作区/环境中都不存在，按规则的错误处理直接使用了原始代码。
