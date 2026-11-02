@@ -47,3 +47,11 @@
 本次是可运行的 Web 书城与内容服务首版，包含租户角色、内容审核、文本型转换、相框生成、订阅和实验设备 API。现有 ESP32 固件没有云同步客户端；当前 Web 也不是已经发布的微信小程序。支付、OCR、实时天气服务、自动每日素材和终端播放清单仍需后续开发。MOBI/AZW3 依赖可选 Calibre，不能把“存在配置入口”说成已完成实样验证。
 
 完整命令和恢复规则见 [部署与运维步骤](deploy/OPERATIONS.md)，本地证据见 [独立验收记录](qa/VALIDATION.md)。
+
+## 根据云助手回传结果更新的部署方式
+
+用户后续提供的只读诊断确认：2核、约1.9GiB内存、当时可用1276MiB、磁盘剩余约11GiB；主机Python3.6.8、Docker20.10.12，无Compose。现有入口是默认bridge上的 `wss-nginx`，配置在Docker卷内持久化，已有业务使用 `172.17.0.1` 端口映射。
+
+用户已选择从电脑SCP/SFTP上传预编译包。因此首次部署使用 [ECS离线安装器](tools/ECS_OFFLINE_INSTALL.md)，不直接执行上述Compose路径。安装器保持现有代理网络，只新增书城vhost；其代码位于 `tools/ecs_offline_install.py`。Python3.6语法及7项安全单测、本地真实HTTP/HTTPS两分支演练已通过，实际ECS执行仍待用户上传并在云助手运行。外层部署包在工作区 `/workspace/reports/epdiy-bookstore-offline-20261102.tar`；SHA256以同目录 `.sha256` 文件为准。
+
+若返回只读预览，下一步继续完成 `book.zjy7.top` 的证书和公网登录验证；不能把预览状态报告为完整上线。
