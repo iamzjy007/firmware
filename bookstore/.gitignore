@@ -1,0 +1,22 @@
+# Local state, uploads and generated credentials must never enter Git.
+.env
+.env.*
+!.env.example
+**/var/
+**/__pycache__/
+*.py[cod]
+*.sqlite3
+*.sqlite3-*
+*.log
+*.pem
+*.key
+*credentials*
+.venv/
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+backups/
+release/
+qa/artifacts/

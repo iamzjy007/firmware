@@ -1,0 +1,41 @@
+# Existing websites remain unchanged. Certificates must exist before nginx -t.
+server {
+    listen 80;
+    server_name @HOSTNAME@;
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/lib/bookstore-acme;
+        try_files $uri =404;
+    }
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    listen 443 ssl;
+    server_name @HOSTNAME@;
+    ssl_certificate @TLS_CERT@;
+    ssl_certificate_key @TLS_KEY@;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:bookstore_tls:1m;
+    ssl_session_timeout 1d;
+    client_max_body_size 64m;
+    access_log /var/log/nginx/bookstore.access.log;
+    error_log /var/log/nginx/bookstore.error.log warn;
+    @RESOLVER@
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy same-origin always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    # No includeSubDomains: this vhost does not own the existing shop or other subdomains.
+    add_header Strict-Transport-Security "max-age=15552000" always;
+    location ^~ /media/ { return 404; }
+    location / {
+        @PROXY_PASS@
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+        proxy_request_buffering on;
+    }
+}

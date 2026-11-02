@@ -1,0 +1,8 @@
+# Managed-cloud only. The mounted public CA bundle never enters an image layer.
+services:
+  web:
+    build:
+      secrets: [build_ca]
+secrets:
+  build_ca:
+    file: /etc/ssl/certs/ca-certificates.crt

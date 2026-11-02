@@ -1,0 +1,50 @@
+name: epdiy-bookstore
+x-runtime: &runtime
+  image: ${BOOKSTORE_IMAGE:-epdiy-bookstore:local}
+  env_file:
+    - ${BOOKSTORE_ENV_FILE:-.env}
+  environment:
+    BOOKSTORE_DATA_DIR: /data
+    DJANGO_FRONTEND_ROOT: /app/frontend/dist
+  volumes:
+    - ${BOOKSTORE_DATA_DIR:?set an absolute host data directory}:/data
+  user: "10001:10001"
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 128
+  init: true
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "5m"
+      max-file: "3"
+
+services:
+  web:
+    <<: *runtime
+    build:
+      context: ../..
+      dockerfile: bookstore/deploy/Dockerfile
+    command: [web]
+    ports:
+      - "127.0.0.1:${BOOKSTORE_PORT:-18080}:8000"
+    mem_limit: ${WEB_MEMORY_LIMIT:-256m}
+    cpus: ${WEB_CPUS:-0.75}
+    healthcheck:
+      test: [CMD, python, /app/deploy/healthcheck.py]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    stop_grace_period: 45s
+
+  worker:
+    <<: *runtime
+    command: [worker]
+    mem_limit: ${WORKER_MEMORY_LIMIT:-384m}
+    cpus: ${WORKER_CPUS:-0.75}
+    stop_grace_period: 90s

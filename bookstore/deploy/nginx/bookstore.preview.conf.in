@@ -1,0 +1,33 @@
+# Add as a NEW vhost only. Never use default_server or replace the existing shop.
+server {
+    listen 80;
+    server_name @HOSTNAME@;
+    client_max_body_size 64m;
+    access_log /var/log/nginx/bookstore.access.log;
+    error_log /var/log/nginx/bookstore.error.log warn;
+    @RESOLVER@
+
+    # Public HTTP preview only. Credentials and mutations wait for HTTPS.
+    if ($request_method !~ ^(GET|HEAD)$) { return 403; }
+    location = /admin { return 403; }
+    location ^~ /admin/ { return 403; }
+    location = /system-admin { return 403; }
+    location ^~ /system-admin/ { return 403; }
+    location ^~ /api/v1/auth/ { return 403; }
+    location ^~ /media/ { return 404; }
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/lib/bookstore-acme;
+        try_files $uri =404;
+    }
+    location / {
+        @PROXY_PASS@
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+        proxy_request_buffering on;
+    }
+}

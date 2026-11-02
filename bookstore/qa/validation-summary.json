@@ -1,0 +1,157 @@
+{
+  "recorded_utc": "2026-11-02T09:08:12.801188+00:00",
+  "scope": "Django/Vue/SQLite pilot, isolated local integration; not a production deployment or physical device claim",
+  "api": {
+    "executed_by": "independent QA agent",
+    "status": "passed",
+    "tests": 26,
+    "seconds": 7.146,
+    "skipped": 0,
+    "test_names": [
+      "test_health_is_real_database_readiness_without_secrets",
+      "test_registration_login_logout_require_csrf_and_rotate_session",
+      "test_login_bruteforce_is_rate_limited",
+      "test_cross_origin_session_write_is_rejected_even_with_a_valid_token",
+      "test_auth_nonobject_deep_and_oversized_json_are_bounded",
+      "test_anonymous_cannot_create_content_or_accounts",
+      "test_tenant_drafts_and_write_operations_are_isolated",
+      "test_editor_cannot_publish_or_promote_themselves",
+      "test_last_owner_cannot_be_removed",
+      "test_publication_schedule_expiry_and_withdrawal_are_enforced",
+      "test_subscription_is_personal_and_does_not_grant_membership",
+      "test_public_payload_hides_internal_workflow_fields",
+      "test_txt_real_conversion_and_checked_download",
+      "test_real_session_cookie_authorizes_private_subscriber_download",
+      "test_epub_real_conversion",
+      "test_epb_is_validated_and_not_merely_renamed",
+      "test_bad_zip_bomb_and_traversal_never_publish",
+      "test_oversized_upload_is_rejected_before_job",
+      "test_failed_job_can_retry_without_automatic_publish",
+      "test_queued_job_cancellation_and_stale_recovery",
+      "test_frame_render_and_restricted_artifact",
+      "test_device_tokens_are_scoped_hashed_and_rotatable",
+      "test_optional_device_serial_empty_or_omitted_generates_unique_identity",
+      "test_manifest_subscription_scope_and_withdrawal_invalidation",
+      "test_receipt_replay_hash_scope_and_manifest_expiry",
+      "test_malformed_inputs_fail_as_client_errors_not_server_errors"
+    ],
+    "command": "DJANGO_DEBUG=1 PYTHONPATH=\"$PWD\" python backend/manage.py test qa -v 2",
+    "log_sha256": "9ce6a85a51238b1bc6c9ac5cf7b90fdd7855f1eef79282720c604e1ad05e2eb9"
+  },
+  "browser": {
+    "executed_by": "independent QA agent",
+    "status": "passed",
+    "steps_passed": 11,
+    "steps": [
+      {
+        "name": "registration creates a personal account without management privilege",
+        "status": "passed"
+      },
+      {
+        "name": "incorrect password stays recoverable; correct login rotates usable session",
+        "status": "passed"
+      },
+      {
+        "name": "direct navigation and reload of /admin/books serve the authenticated Vue workspace",
+        "status": "passed"
+      },
+      {
+        "name": "UI TXT upload executes real worker conversion, manual review and publication",
+        "status": "passed"
+      },
+      {
+        "name": "church announcement is created, reviewed and published through real controls",
+        "status": "passed"
+      },
+      {
+        "name": "temporary 503 shows an actionable error and retry restores the existing data",
+        "status": "passed"
+      },
+      {
+        "name": "an interrupted upload preserves the form and retries the same draft without duplication",
+        "status": "passed"
+      },
+      {
+        "name": "voluntary subscription populates personal library and downloads the real checked artifact",
+        "status": "passed"
+      },
+      {
+        "name": "a delayed real preview response cannot reopen closed content after logout",
+        "status": "passed"
+      },
+      {
+        "name": "optional serial creates a scoped cloud API identity; one-time token closes and revocation removes it",
+        "status": "passed"
+      },
+      {
+        "name": "unsubscribe removes the church library entry and logout clears the session",
+        "status": "passed"
+      }
+    ],
+    "started_utc": "2026-11-02T09:05:47.462851+00:00",
+    "finished_utc": "2026-11-02T09:06:27.363457+00:00",
+    "browser_version": "154.0.8037.57",
+    "page_errors": [],
+    "actual_server_errors": [],
+    "sidebar_geometry": {
+      "nav_bottom": 623,
+      "footer_top": 623,
+      "footer_bottom": 743,
+      "viewport_height": 768,
+      "overlap": false,
+      "clipped": false
+    },
+    "transport": "real localhost HTTP, single-process Chromium due executor network-service socket restrictions; external URLs denied",
+    "faults": [
+      "one explicit 503",
+      "one explicit upload connection reset",
+      "delayed actual authorized preview response across logout"
+    ],
+    "screenshots": {
+      "storefront.png": {
+        "file": "previews/storefront.png",
+        "bytes": 299866,
+        "sha256": "411d7b6232d18457532756510b5cecc15582779d324b90a8875906c93547f16e"
+      },
+      "admin-workspace.png": {
+        "file": "previews/admin-workspace.png",
+        "bytes": 92366,
+        "sha256": "55974d0a2e115806ded40045da1a9a43fdc076c322ef453c3a7e0e6a2d14e830"
+      }
+    }
+  },
+  "pipeline_peer": {
+    "executed_by": "pipeline agent; final raw log independently checked by QA",
+    "status": "passed",
+    "tests": 45,
+    "seconds": 29.501,
+    "skipped": 0,
+    "command": "python -m unittest discover -s bookstore/pipeline_tests -p test_*.py -v",
+    "log_sha256": "977ef98d5822b81e95fb57654d2ecb4530536f01ed0776dfc5d93c4bc7497190"
+  },
+  "operations_peer": {
+    "executed_by": "runtime agent, result reported to QA",
+    "status": "passed",
+    "tests": 8,
+    "command": "python3 -m unittest discover -s bookstore/deploy/tests -v",
+    "scope": "private configuration, real SQLite/WAL+media backup/restore, checksum and unsafe path/link rejection, no overwrite and isolated vhost"
+  },
+  "production_source_files": 44,
+  "production_source_manifest_sha256": "d224577caa84d63c7328f3f9144693ae1860144d891cb2746e91fdcec6585a77",
+  "frontend_assets": [
+    {
+      "file": "assets/index-CBYw6QD8.js",
+      "sha256": "aa5d82e675f5c07a2baa713179a61dd1eac16b3178364c016561ef4771055c65"
+    },
+    {
+      "file": "assets/index-NHOf07YD.css",
+      "sha256": "8d20a45a0966978fdd675f896b7aad66d7a4678cc4b61b217d565bfa2a610596"
+    }
+  ],
+  "limits": [
+    "No statement that public domain deployment is complete",
+    "No existing ESP32 firmware cloud integration or phone/WeChat device interoperability",
+    "No commercial load/long-duration/device matrix certification",
+    "No real user credentials in this report"
+  ]
+}

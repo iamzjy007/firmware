@@ -1,0 +1,55 @@
+{
+  "version": "0.1.0",
+  "date": "2026-11-02",
+  "source_branch": "feature/bookstore-platform",
+  "database_verified": "SQLite WAL",
+  "image": {
+    "tag": "epdiy-bookstore:pilot-20261102-final",
+    "id": "sha256:ab908932dd268a62accb4c4f93d1d9596504c390967e0b8cd976c6cb75c006c8",
+    "size_bytes": 300743777,
+    "archive": "bookstore-pilot-20261102-final.tar.gz",
+    "archive_size_bytes": 156512968,
+    "archive_sha256": "151e20c90a342b5eea1467a9311269f786bc3de90caeef60be1ea1a173750167"
+  },
+  "validation": {
+    "api_tests_passed": 26,
+    "pipeline_worker_tests_passed": 45,
+    "operations_tests_passed": 8,
+    "real_browser_steps_passed": 11,
+    "production_image_source_files_matched": 51,
+    "host_firmware_c_compatibility_fixtures_passed": 4,
+    "seed_queue_and_idempotence_check": "passed",
+    "final_readonly_probe": {
+      "requests": 24,
+      "concurrency": 4,
+      "successful_responses": 24,
+      "p50_ms": 46.57,
+      "p95_ms": 85.04,
+      "scope": "Local build host; not Alibaba Cloud performance or a capacity guarantee."
+    },
+    "final_worker_resource_case": {
+      "input": "Synthetic 4000x3000 RGBA PNG; dark theme with subtitle",
+      "output": "1872x1404 grayscale baseline JPEG",
+      "container_limit_bytes": 402653184,
+      "observed_peak_bytes": 195497984,
+      "child_address_space_limit_bytes": 268435456,
+      "scope": "Final local container peak since startup, including this case and diagnostics; not arbitrary-input or remote-host capacity."
+    }
+  },
+  "remote_deployment": {
+    "status": "pending_ssh_capable_environment",
+    "domain": "book.zjy7.top",
+    "ipv4": "47.103.198.53",
+    "existing_default_storefront_must_be_preserved": true,
+    "ssh_authentication_verified": false,
+    "remote_resources_measured": false,
+    "public_https_verified": false
+  },
+  "integration_boundaries": {
+    "existing_esp32_cloud_client": "not implemented",
+    "published_wechat_mini_program": "not implemented",
+    "payments": "not implemented",
+    "ocr": "not implemented",
+    "mobi_azw3_calibre": "optional capability; not enabled or real-sample verified in this release"
+  }
+}

@@ -1,0 +1,11 @@
+# Only when the existing nginx runs in Docker. Never create a replacement proxy.
+services:
+  web:
+    networks:
+      default: {}
+      existing_proxy:
+        aliases: [epdiy-bookstore]
+networks:
+  existing_proxy:
+    external: true
+    name: ${NGINX_PROXY_NETWORK:?set the existing nginx Docker network name}
