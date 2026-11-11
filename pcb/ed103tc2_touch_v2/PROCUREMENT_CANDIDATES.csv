@@ -1,0 +1,118 @@
+﻿Board,Reference,Value,Footprint,Inherited_LCSC_unverified,Candidate_LCSC,Candidate_MPN,Review_state,Review_note
+mainboard,C1,4.7uF,ED103:C1,C1779,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C2,10uF,ED103:C2,C15850,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C3,10uF,ED103:C3,C15850,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C4,4.7uF,ED103:C4,C1779,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C5,4.7uF,ED103:C5,C1779,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C6,22uF,ED103:C6,C45783,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C7,4.7uF,ED103:C7,C1779,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C8,4.7uF,ED103:C8,C1779,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C9,10uF,ED103:C9,C15850,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C10,22uF,ED103:C10,C45783,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C11,4.7uF,ED103:C11,C1779,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C12,10uF,ED103:C12,C15850,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C13,1uF,ED103:C13,C28323,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C14,1uF,ED103:C14,C28323,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C15,100nF,ED103:C15,C49678,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C16,10uF,ED103:C16,C15850,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C17,100uF,ED103:C17,C16133,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C18,1uF,ED103:C18,C28323,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C19,10uF,ED103:C19,C15850,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C20,10nF/50V,ED103:C20,,C48543588,TCC0805X7R103K500DTM,CATALOGUE_MATCH,10nF 50V X7R 0805; check stock at order time.
+mainboard,C21,12pF,ED103:C21,C1792,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C22,100nF,ED103:C22,C49678,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C23,100nF,ED103:C23,C49678,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C24,4.7uF,ED103:C24,C1779,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C25,10nF/50V,ED103:C25,,C48543588,TCC0805X7R103K500DTM,CATALOGUE_MATCH,10nF 50V X7R 0805; check stock at order time.
+mainboard,C26,4.7uF,ED103:C26,C1779,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C27,2.2uF/50V,ED103:C27,,C2762602,CL21B225KBYNNNE,CATALOGUE_MATCH,2.2uF 50V X7R 0805; check DC-bias effective capacitance.
+mainboard,C28,4.7uF,ED103:C28,C1779,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C29,100nF/50V,ED103:C29,,C277502,AC0805KRX7R9BB104,CATALOGUE_MATCH,100nF 50V X7R 0805.
+mainboard,C30,100nF/50V,ED103:C30,,C277502,AC0805KRX7R9BB104,CATALOGUE_MATCH,100nF 50V X7R 0805.
+mainboard,C31,4.7uF,ED103:C31,C1779,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C32,10uF,ED103:C32,C15850,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C33,2.2uF/50V,ED103:C33,,C2762602,CL21B225KBYNNNE,CATALOGUE_MATCH,2.2uF 50V X7R 0805; check DC-bias effective capacitance.
+mainboard,C34,1uF/50V,ED103:C34,C1848,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C35,1uF/25V,ED103:C35,C28323,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C36,1uF/50V,ED103:C36,C1848,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C37,1uF/25V,ED103:C37,C28323,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C38,1uF/25V,ED103:C38,C28323,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C39,100nF,ED103:C39,C49678,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C40,100nF,ED103:C40,C49678,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C41,12pF,ED103:C41,C1792,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C42,100nF,ED103:C42,C49678,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C43,100nF,ED103:C43,,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,C44,10uF/10V,ED103:C44,,C86038,GRM21BR71A106KE51L,CATALOGUE_MATCH,10uF 10V X7R 0805; check working voltage and DC-bias capacity.
+mainboard,D1,MBR0540,ED103:D1,C21353,,,INHERITED_RECHECK,"Check inherited part number against value, rating, package and live stock."
+mainboard,D2,MBR0540,ED103:D2,C21353,,,INHERITED_RECHECK,"Check inherited part number against value, rating, package and live stock."
+mainboard,D3,MBR0540,ED103:D3,C21353,,,INHERITED_RECHECK,"Check inherited part number against value, rating, package and live stock."
+mainboard,D4,MBR0540,ED103:D4,C21353,,,INHERITED_RECHECK,"Check inherited part number against value, rating, package and live stock."
+mainboard,D5,MBR0540,ED103:D5,C21353,,,INHERITED_RECHECK,"Check inherited part number against value, rating, package and live stock."
+mainboard,D6,MBR0540,ED103:D6,C21353,,,INHERITED_RECHECK,"Check inherited part number against value, rating, package and live stock."
+mainboard,D7,MBR0540,ED103:D7,C21353,,,INHERITED_RECHECK,"Check inherited part number against value, rating, package and live stock."
+mainboard,D8,LED GREEN,ED103:D8,C2297,,,INHERITED_RECHECK,"Check inherited part number against value, rating, package and live stock."
+mainboard,D9,LED RED,ED103:D9,C84256,,,INHERITED_RECHECK,"Check inherited part number against value, rating, package and live stock."
+mainboard,D10,1N5817,ED103:D10,C8598,,,INHERITED_RECHECK,"Check inherited part number against value, rating, package and live stock."
+mainboard,J1,USB_C_Receptacle_USB2.0,ED103:J1,C165948,,,INHERITED_RECHECK,"Check inherited part number against value, rating, package and live stock."
+mainboard,J5,S2B-PH-SM4-TB,ED103:J5,,C295747,S2B-PH-SM4-TB(LF)(SN),DRAWING_MATCH,"Side-entry polarized PH2.0. Match PHR-2 housing and compatible PH crimp terminals. Pin1=GND, pin2=BAT+. No Molex KK/XH cable."
+mainboard,J8,TOUCH / JST PH 6,ED103:J8,,C495261,B6B-PH-K-S-GW,DRAWING_CHECK,Six-pin PH header candidate; compare PCB hole diameter and outline before approval.
+mainboard,J9,DM3D-SF / microSD SPI,ED103:J9,,C719027,DM3D-SF,EXACT_MPN,Check the -SF suffix and card insertion direction.
+mainboard,L1,4.7uH,ED103:L1,C222947,C222947,NRS5040T4R7NMGK,CATALOGUE_MATCH,"Keep original 4.7uH 4.9x4.9mm inductor; catalogue 3.1A rated, 3.3A saturation, 29mOhm."
+mainboard,L2,2.2uH,ED103:L2,C92959,C92959,NRS4018T2R2MDGJ,CATALOGUE_MATCH,"Keep original 2.2uH 4x4mm inductor; catalogue 2.2A rated, 3A saturation, 42mOhm."
+mainboard,Q1,AO3401A,ED103:Q1,C15127,,,INHERITED_RECHECK,"Check inherited part number against value, rating, package and live stock."
+mainboard,Q3,MMBT3904,ED103:Q3,C20526,,,INHERITED_RECHECK,"Check inherited part number against value, rating, package and live stock."
+mainboard,Q4,MMBT3904,ED103:Q4,C20526,,,INHERITED_RECHECK,"Check inherited part number against value, rating, package and live stock."
+mainboard,R1,10k,ED103:R1,C25804,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R2,5.1k,ED103:R2,C23186,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R3,1k,ED103:R3,C21190,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R4,10k,ED103:R4,C25804,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R5,0,ED103:R5,C21189,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R6,10k,ED103:R6,C25804,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R7,5.1k,ED103:R7,C23186,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R8,1k,ED103:R8,C21190,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R9,6.8k,ED103:R9,C23212,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R10,10k,ED103:R10,C25804,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R11,10k,ED103:R11,C25804,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R14,10k,ED103:R14,C25804,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R15,10k,ED103:R15,C25804,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R16,10k,ED103:R16,C25804,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R18,43k,ED103:R18,C23172,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R19,1M,ED103:R19,C22935,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R20,52.3k,ED103:R20,C23196,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R21,680k 1%,ED103:R21,,C2907061,FRC0603F6803TS,CATALOGUE_MATCH,680k 1% 0603; check voltage rating.
+mainboard,R22,150k 1%,ED103:R22,,C114660,RC0603FR-07150KL,CATALOGUE_MATCH,150k 1% 0603.
+mainboard,R23,1M,ED103:R23,C22935,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R24,37.0k 1%,ED103:R24,,C4013510,RN731JTTD3702F50,CATALOGUE_MATCH,37.0k 1% 0603; VGH feedback value must stay exact.
+mainboard,R26,47k,ED103:R26,C25819,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R27,47k,ED103:R27,C25819,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R28,47k,ED103:R28,C25819,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R29,47k,ED103:R29,C25819,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R30,100k,ED103:R30,C25803,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R31,100k,ED103:R31,C25803,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R32,10k,ED103:R32,C25804,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R33,10k,ED103:R33,C25804,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+mainboard,R34,47k,ED103:R34,,C25819,0603WAF4702T5E,CATALOGUE_MATCH,47k 1% 0603; same candidate as inherited R26-R29.
+mainboard,R35,47k,ED103:R35,,C25819,0603WAF4702T5E,CATALOGUE_MATCH,47k 1% 0603; same candidate as inherited R26-R29.
+mainboard,R36,47k,ED103:R36,,C25819,0603WAF4702T5E,CATALOGUE_MATCH,47k 1% 0603; same candidate as inherited R26-R29.
+mainboard,R37,0R,ED103:R37,,,0R 0402,GENERIC_SPEC_ALLOWED,Back-side VGL isolation link; fit for normal operation. Factory may hand-solder this single bottom component.
+mainboard,SW1,RESET,ED103:SW1,,C231329,B3U-1000P,EXACT_MPN,"No-boss, top-actuated type."
+mainboard,SW2,BOOT,ED103:SW2,,C231329,B3U-1000P,EXACT_MPN,"No-boss, top-actuated type."
+mainboard,TH1,10k/3380K,ED103:TH1,C76589,,,INHERITED_RECHECK,"Check inherited part number against value, rating, package and live stock."
+mainboard,U1,RT9080-33GJ5,ED103:U1,C841192,,,INHERITED_RECHECK,"Check inherited part number against value, rating, package and live stock."
+mainboard,U2,PCA9535PW,ED103:U2,C255606,C255606,"PCA9535PW,118",CATALOGUE_MATCH,Verify manufacturer suffix and footprint; domestic UMW PCA9535PW is only a candidate.
+mainboard,U3,TPS651851RSLR,ED103:U3,,C702311,TPS651851RSLR,EXACT_MPN,Keep TI part; no blind drop-in replacement.
+mainboard,U4,USBLC6-2P6,ED103:U4,C2827693,,,INHERITED_RECHECK,"Check inherited part number against value, rating, package and live stock."
+mainboard,U5,XC6206P332MR-G,ED103:U5,C5446,C5446,XC6206P332MR-G,CATALOGUE_MATCH,3.3V SOT-23-3; exact output-voltage variant now explicit.
+mainboard,U6,FPC-05FB-40PH20,ED103:U6,,C2856837,FPC-05FB-40PH20,DRAWING_MATCH_PANEL_SAMPLE_PENDING,"Custom v2 land pattern checked against manufacturer Rev A drawing; 40p 0.5mm dual contact, 0.30mm FPC, 2mm high. Sample insertion/pin1 continuity still required."
+mainboard,U7,PCF8563T,ED103:U7,C7440,C7440,"PCF8563T/5,518",CATALOGUE_MATCH,SOIC-8 RTC; verify oscillator/INT behaviour if substituted.
+mainboard,U8,ESP32-S3-WROOM-1-N16R8,ED103:U8,,C2913202,ESP32-S3-WROOM-1-N16R8,EXACT_MPN,Do not change flash/PSRAM option without firmware review.
+mainboard,U9,CH340C,ED103:U9,C84681,C84681,CH340C,CATALOGUE_MATCH,Check exact package drawing against footprint.
+mainboard,U11,TP4056,ED103:U11,C16581,C16581,TP4056-42-ESOP8,CATALOGUE_MATCH,Exposed pad 9 must be GND; compare thermal pad dimensions.
+mainboard,Y1,32.768K,ED103:Y1,C32346,,,INHERITED_RECHECK,"Check inherited part number against value, rating, package and live stock."
+touchboard,C1,100nF,ED103:C1,,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+touchboard,C2,1uF/10V,ED103:C2,,,,GENERIC_SPEC_ALLOWED,"Factory may select stocked parts under FACTORY_BOM_SPEC.md; same value/package and minimum rating required. Inherited LCSC is a reference, not an approved purchase SKU."
+touchboard,J1,TOUCH / JST PH 6,ED103:J1,,C495261,B6B-PH-K-S-GW,DRAWING_CHECK,Same six-pin connector family as mainboard J8; compare footprint drawing.
+touchboard,R1,4.7k,ED103:R1,,C23162,0603WAF4701T5E,CATALOGUE_MATCH,4.7k 1% 0603.
+touchboard,R2,4.7k,ED103:R2,,C23162,0603WAF4701T5E,CATALOGUE_MATCH,4.7k 1% 0603.
+touchboard,R3,4.7k,ED103:R3,,C23162,0603WAF4701T5E,CATALOGUE_MATCH,4.7k 1% 0603.
+touchboard,U1,CAP1206-1-SL-TR,ED103:U1,,C2652106,CAP1206-1-SL-TR,EXACT_MPN,Stock was only 27 in recent listing; reserve for first articles.

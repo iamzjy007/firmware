@@ -1,0 +1,2 @@
+(sym_lib_table (version 7)
+(lib (name "ED103") (type "KiCad") (uri "${KIPRJMOD}/ED103.kicad_sym") (options "") (descr "Project symbols")))

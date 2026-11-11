@@ -1,0 +1,284 @@
+(footprint "L2"
+	(version 20241229)
+	(generator "pcbnew")
+	(generator_version "9.0")
+	(layer "F.Cu")
+	(descr "Inductor, Taiyo Yuden, NR series, Taiyo-Yuden_NR-40xx, 4.0mmx4.0mm")
+	(tags "inductor taiyo-yuden nr smd")
+	(property "Reference" "L2"
+		(at -3.932 0.762 270)
+		(unlocked yes)
+		(layer "F.SilkS")
+		(uuid "2eca7d22-3c05-4436-8841-f5ae9be768ce")
+		(effects
+			(font
+				(size 0.7 0.7)
+				(thickness 0.12)
+			)
+		)
+	)
+	(property "Value" "2.2uH"
+		(at 0 3.5 0)
+		(unlocked yes)
+		(layer "F.Fab")
+		(uuid "0a97012f-0575-4d02-990d-9034c44f019a")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "63d8f45b-fe64-4938-99d7-7f1346afa69d")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" "Inductor"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "70308326-a8a7-4cea-98c6-f56f446e6173")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "LCSC" "C92959"
+		(at 116.459 -4.953 270)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "8af438ce-521d-4e1c-8665-2543b1759232")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr smd)
+	(fp_line
+		(start -3 -2.1)
+		(end 3 -2.1)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "424f9848-b0c3-4e5d-a457-abf7eeb514ee")
+	)
+	(fp_line
+		(start -3 2.1)
+		(end 3 2.1)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "b196c7a4-9f60-445f-8666-e1d7551d88a0")
+	)
+	(fp_line
+		(start -3.25 -2.25)
+		(end -3.25 2.25)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "983982e0-3fdf-4131-931b-44abc107e5bd")
+	)
+	(fp_line
+		(start -3.25 2.25)
+		(end 3.25 2.25)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "ec5f92f4-d074-488c-ac37-46844c0c756e")
+	)
+	(fp_line
+		(start 3.25 -2.25)
+		(end -3.25 -2.25)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "d2ca3ee3-9833-4bc0-a144-7b71ff96d823")
+	)
+	(fp_line
+		(start 3.25 2.25)
+		(end 3.25 -2.25)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "dbc85d22-523a-4d89-b73c-3f725c2f41f4")
+	)
+	(fp_line
+		(start -2 -1.25)
+		(end -1.25 -2)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "25bc04ee-8ba5-438d-bbf6-b3093b412499")
+	)
+	(fp_line
+		(start -2 0)
+		(end -2 -1.25)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "aa07e249-91b0-49e5-b2e0-c57a07d5f9ce")
+	)
+	(fp_line
+		(start -2 0)
+		(end -2 1.25)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "b57272ad-0482-4eb1-b634-9400d5de3a59")
+	)
+	(fp_line
+		(start -2 1.25)
+		(end -1.25 2)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "30b547a6-e863-40bf-8b4b-c264c36c0a92")
+	)
+	(fp_line
+		(start -1.25 -2)
+		(end 0 -2)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "98072fdf-8217-4155-aacd-bbedb8b6e0bb")
+	)
+	(fp_line
+		(start -1.25 2)
+		(end 0 2)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "34a49932-02aa-4223-9f73-5cb193291c05")
+	)
+	(fp_line
+		(start 1.25 -2)
+		(end 0 -2)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "96efe811-491c-4fe4-88e4-260d35f66a32")
+	)
+	(fp_line
+		(start 1.25 2)
+		(end 0 2)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "8fca2721-69b8-4fe8-b7c9-c854c2f23554")
+	)
+	(fp_line
+		(start 2 -1.25)
+		(end 1.25 -2)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "b649a5a6-3da9-4360-80eb-12ebed54201a")
+	)
+	(fp_line
+		(start 2 0)
+		(end 2 -1.25)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "5c180387-a2c8-4dd6-9a7b-7a0c06399d78")
+	)
+	(fp_line
+		(start 2 0)
+		(end 2 1.25)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "9b9cde66-db21-4033-8e1b-89046aab0682")
+	)
+	(fp_line
+		(start 2 1.25)
+		(end 1.25 2)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "c3cbf298-0f83-49b0-a697-66b1c1518d80")
+	)
+	(fp_text user "${REFERENCE}"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(uuid "df6a06b5-3a95-4509-8f62-1891999355d8")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(pad "1" smd rect
+		(at -1.9 0)
+		(size 2.2 3.9)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "51d3d3a4-3cf2-4b1e-a3fa-6dffa7e0b0be")
+	)
+	(pad "2" smd rect
+		(at 1.9 0)
+		(size 2.2 3.9)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "c53b1d78-8ccc-455c-981e-dab00db029a3")
+	)
+	(embedded_fonts no)
+	(model "${KICAD6_3DMODEL_DIR}/Inductor_SMD.3dshapes/L_Taiyo-Yuden_NR-40xx.wrl"
+		(offset
+			(xyz 0 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

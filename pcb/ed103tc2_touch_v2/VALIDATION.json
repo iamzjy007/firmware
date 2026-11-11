@@ -1,0 +1,64 @@
+{
+  "status": "ENGINEERING_PROTOTYPE_REQUIRES_HARDWARE_VALIDATION",
+  "kicad": "9.0.7",
+  "date": "2026-11-11",
+  "boards": {
+    "mainboard": {
+      "erc": 0,
+      "drc": 0,
+      "unconnected": 0,
+      "schematic_parity": 0,
+      "drc_exclusions": [],
+      "inherited_ignored_rule_categories": [
+        "footprint_filters_mismatch",
+        "missing_courtyard",
+        "npth_inside_courtyard",
+        "pth_inside_courtyard"
+      ],
+      "min_global_clearance_mm": 0.16,
+      "min_copper_edge_clearance_mm": 0.2,
+      "assembly_components": 110,
+      "dnp_components": 7
+    },
+    "touchboard": {
+      "erc": 0,
+      "drc": 0,
+      "unconnected": 0,
+      "schematic_parity": 0,
+      "drc_exclusions": [],
+      "inherited_ignored_rule_categories": [
+        "footprint_filters_mismatch",
+        "missing_courtyard",
+        "npth_inside_courtyard",
+        "pth_inside_courtyard"
+      ],
+      "min_global_clearance_mm": 0.16,
+      "min_copper_edge_clearance_mm": 0.2,
+      "assembly_components": 7,
+      "dnp_components": 0
+    }
+  },
+  "netlist_audit": {
+    "screen_critical_pins_checked": 35,
+    "screen_test_pin34": "EPD_VDD",
+    "vgh_feedback": "R23 1M / R24 37.0k 1%",
+    "touch_channels": "CS2..CS6",
+    "tp4056_exposed_pad9": "GND",
+    "electrodes_have_no_mask_or_paste_openings": true,
+    "firmware_pin_profile_checked": true
+  },
+  "firmware": {
+    "idf_version": "5.3.5",
+    "build": "existing_binaries_reused",
+    "flashed_or_hardware_tested": false
+  },
+  "unverified": [
+    "screen physical connector orientation and revision",
+    "worst-case negative gate current",
+    "VCOM per panel",
+    "waveforms and temperature behavior",
+    "touch overlay calibration and EMI/ESD",
+    "sourcing and PCBA rotations",
+    "complete reader application port"
+  ]
+}
