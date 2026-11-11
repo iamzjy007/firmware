@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <export version="E">
   <design>
-    <source>D:\tmp\htm\test\epdiy_v7_official\ed103tc2_touch_v2\touchboard\ed103tc2-touch5-v1.kicad_sch</source>
-    <date>2026-11-11T17:02:22+0800</date>
+    <source>D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v2\touchboard\ed103tc2-touch5-v1.kicad_sch</source>
+    <date>2026-11-11T17:47:25+0800</date>
     <tool>Eeschema 9.0.7</tool>
     <textvar name="git_hash">ED103TC2 touch v1.0</textvar>
     <sheet number="1" name="/" tstamps="/">
@@ -466,7 +466,7 @@
   </libparts>
   <libraries>
     <library logical="ED103">
-      <uri>D:\tmp\htm\test\epdiy_v7_official\ed103tc2_touch_v2\touchboard/ED103.kicad_sym</uri>
+      <uri>D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v2\touchboard/ED103.kicad_sym</uri>
     </library>
   </libraries>
   <nets>

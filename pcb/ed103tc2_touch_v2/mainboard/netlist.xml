@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <export version="E">
   <design>
-    <source>D:\tmp\htm\test\epdiy_v7_official\ed103tc2_touch_v2\mainboard\ed103tc2-main-v1.kicad_sch</source>
-    <date>2026-11-11T17:02:17+0800</date>
+    <source>D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v2\mainboard\ed103tc2-main-v1.kicad_sch</source>
+    <date>2026-11-11T17:47:21+0800</date>
     <tool>Eeschema 9.0.7</tool>
     <textvar name="git_hash">ED103TC2 touch v1.0</textvar>
     <sheet number="1" name="/" tstamps="/">
@@ -3382,55 +3382,55 @@
   </libparts>
   <libraries>
     <library logical="Connector">
-      <uri>D:\tmp\htm\test\epdiy_v7_official\ed103tc2_touch_v2\mainboard/Connector.kicad_sym</uri>
+      <uri>D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v2\mainboard/Connector.kicad_sym</uri>
     </library>
     <library logical="Device">
-      <uri>D:\tmp\htm\test\epdiy_v7_official\ed103tc2_touch_v2\mainboard/Device.kicad_sym</uri>
+      <uri>D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v2\mainboard/Device.kicad_sym</uri>
     </library>
     <library logical="Diode">
-      <uri>D:\tmp\htm\test\epdiy_v7_official\ed103tc2_touch_v2\mainboard/Diode.kicad_sym</uri>
+      <uri>D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v2\mainboard/Diode.kicad_sym</uri>
     </library>
     <library logical="ED103">
-      <uri>D:\tmp\htm\test\epdiy_v7_official\ed103tc2_touch_v2\mainboard/ED103.kicad_sym</uri>
+      <uri>D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v2\mainboard/ED103.kicad_sym</uri>
     </library>
     <library logical="Interface_Expansion">
-      <uri>D:\tmp\htm\test\epdiy_v7_official\ed103tc2_touch_v2\mainboard/Interface_Expansion.kicad_sym</uri>
+      <uri>D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v2\mainboard/Interface_Expansion.kicad_sym</uri>
     </library>
     <library logical="Interface_USB">
-      <uri>D:\tmp\htm\test\epdiy_v7_official\ed103tc2_touch_v2\mainboard/Interface_USB.kicad_sym</uri>
+      <uri>D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v2\mainboard/Interface_USB.kicad_sym</uri>
     </library>
     <library logical="Jumper">
-      <uri>D:\tmp\htm\test\epdiy_v7_official\ed103tc2_touch_v2\mainboard/Jumper.kicad_sym</uri>
+      <uri>D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v2\mainboard/Jumper.kicad_sym</uri>
     </library>
     <library logical="Mechanical">
-      <uri>D:\tmp\htm\test\epdiy_v7_official\ed103tc2_touch_v2\mainboard/Mechanical.kicad_sym</uri>
+      <uri>D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v2\mainboard/Mechanical.kicad_sym</uri>
     </library>
     <library logical="Power_Protection">
-      <uri>D:\tmp\htm\test\epdiy_v7_official\ed103tc2_touch_v2\mainboard/Power_Protection.kicad_sym</uri>
+      <uri>D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v2\mainboard/Power_Protection.kicad_sym</uri>
     </library>
     <library logical="Regulator_Linear">
-      <uri>D:\tmp\htm\test\epdiy_v7_official\ed103tc2_touch_v2\mainboard/Regulator_Linear.kicad_sym</uri>
+      <uri>D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v2\mainboard/Regulator_Linear.kicad_sym</uri>
     </library>
     <library logical="Timer_RTC">
-      <uri>D:\tmp\htm\test\epdiy_v7_official\ed103tc2_touch_v2\mainboard/Timer_RTC.kicad_sym</uri>
+      <uri>D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v2\mainboard/Timer_RTC.kicad_sym</uri>
     </library>
     <library logical="Transistor_BJT">
-      <uri>D:\tmp\htm\test\epdiy_v7_official\ed103tc2_touch_v2\mainboard/Transistor_BJT.kicad_sym</uri>
+      <uri>D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v2\mainboard/Transistor_BJT.kicad_sym</uri>
     </library>
     <library logical="Transistor_FET">
-      <uri>D:\tmp\htm\test\epdiy_v7_official\ed103tc2_touch_v2\mainboard/Transistor_FET.kicad_sym</uri>
+      <uri>D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v2\mainboard/Transistor_FET.kicad_sym</uri>
     </library>
     <library logical="epd_breakout">
-      <uri>D:\tmp\htm\test\epdiy_v7_official\ed103tc2_touch_v2\mainboard/epd_breakout.kicad_sym</uri>
+      <uri>D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v2\mainboard/epd_breakout.kicad_sym</uri>
     </library>
     <library logical="epdiy">
-      <uri>D:\tmp\htm\test\epdiy_v7_official\ed103tc2_touch_v2\mainboard/epdiy.kicad_sym</uri>
+      <uri>D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v2\mainboard/epdiy.kicad_sym</uri>
     </library>
     <library logical="espressif-kicad">
-      <uri>D:\tmp\htm\test\epdiy_v7_official\ed103tc2_touch_v2\mainboard/espressif-kicad.kicad_sym</uri>
+      <uri>D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v2\mainboard/espressif-kicad.kicad_sym</uri>
     </library>
     <library logical="tp4056">
-      <uri>D:\tmp\htm\test\epdiy_v7_official\ed103tc2_touch_v2\mainboard/tp4056.kicad_sym</uri>
+      <uri>D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v2\mainboard/tp4056.kicad_sym</uri>
     </library>
   </libraries>
   <nets>

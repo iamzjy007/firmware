@@ -50,6 +50,8 @@ def main():
     # Match actual connector drawing, preserving all 40 signal-pad centres.
     u=fs['U6']
     u.SetValue('FPC-05FB-40PH20')
+    u.SetKeywords('connector XUNPU FPC-05FB-40PH20 dual-contact horizontal')
+    u.GetFieldByName('LCSC').SetText('C2856837')
     u.SetLibDescription('XUNPU FPC-05FB-NPH20 drawing Rev A: 40p 0.5mm dual contact, 2mm high, 0.30mm FPC')
     for p in u.Pads():
         if p.GetNumber()=='MP':

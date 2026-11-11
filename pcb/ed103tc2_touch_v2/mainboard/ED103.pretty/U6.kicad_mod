@@ -4,7 +4,7 @@
 	(generator_version "9.0")
 	(layer "F.Cu")
 	(descr "XUNPU FPC-05FB-NPH20 drawing Rev A: 40p 0.5mm dual contact, 2mm high, 0.30mm FPC")
-	(tags "connector Hirose FH12 horizontal")
+	(tags "connector XUNPU FPC-05FB-40PH20 dual-contact horizontal")
 	(property "Reference" "U6"
 		(at 0.5 -3.8 0)
 		(unlocked yes)
@@ -54,7 +54,7 @@
 			)
 		)
 	)
-	(property "LCSC" "C202114"
+	(property "LCSC" "C2856837"
 		(at 154.65 -76.25 270)
 		(layer "F.Fab")
 		(hide yes)

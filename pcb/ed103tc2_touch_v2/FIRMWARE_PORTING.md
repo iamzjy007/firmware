@@ -33,8 +33,11 @@ EpdI2cConfig i2c_config = {.bus_handle = bus};
 EpdInitConfig init_config = {.i2c = &i2c_config};
 epd_init_with_config(&epd_board_v7, &ED103TC2, EPD_LUT_1K, &init_config);
 epd_set_vcom(panel_label_vcom_mv); // 正整数 mV；具体值按该片屏标签
-cap1206_init(&cap, bus, 0x20);    // 示例阈值，实物调参
+const uint8_t touch_threshold = 0x20; // 触摸阈值示例，不是 I²C 地址；实物调参
+cap1206_init(&cap, bus, touch_threshold); // 本工程驱动内部使用 CAP1206-1 地址 0x28
 ```
+
+本工程函数签名为 `cap1206_init(cap1206_t *, i2c_master_bus_handle_t, uint8_t threshold)`，第三个参数是阈值。CAP1206-1 的 7 位 I²C 地址 `0x28` 在 `firmware_bringup/components/cap1206/cap1206.c` 的 `device_address` 中指定；不要为了改地址而把阈值参数改成 `0x28`。PCA9535 则使用另一个地址 `0x20`。
 
 释放外部 bus 之前，先结束 EPDiy 和 CAP 的 device handle 使用。GPIO38 仍然是官方 PCA 中断；GPIO20 为触摸中断，两者不是同一根线。
 

@@ -30801,7 +30801,7 @@
 		(uuid "0f6580d4-28f6-4239-9e5b-0d1a959bbfc2")
 		(at 115.45 39.2 90)
 		(descr "XUNPU FPC-05FB-NPH20 drawing Rev A: 40p 0.5mm dual contact, 2mm high, 0.30mm FPC")
-		(tags "connector Hirose FH12 horizontal")
+		(tags "connector XUNPU FPC-05FB-40PH20 dual-contact horizontal")
 		(property "Reference" "U6"
 			(at 0.5 -3.8 90)
 			(unlocked yes)
@@ -30851,7 +30851,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C202114"
+		(property "LCSC" "C2856837"
 			(at 154.65 -76.25 0)
 			(layer "F.Fab")
 			(hide yes)
