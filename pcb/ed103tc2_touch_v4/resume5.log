@@ -1,0 +1,24 @@
+Adding duplicate image handler for 'PNG file'
+Adding duplicate image handler for 'JPEG file'
+Adding duplicate image handler for 'TIFF file'
+Adding duplicate image handler for 'GIF file'
+Adding duplicate image handler for 'PNM file'
+Adding duplicate image handler for 'PCX file'
+Adding duplicate image handler for 'IFF file'
+Adding duplicate image handler for 'Windows icon file'
+Adding duplicate image handler for 'Windows cursor file'
+Adding duplicate image handler for 'Windows animated cursor file'
+Adding duplicate image handler for 'TGA file'
+Adding duplicate image handler for 'XPM file'
+Connecting U14 1
+Endpoint close to other copper GND (0, 51, 375)
+Routed GND U14.1 U14. 2359 0.02 s
+Connecting U14 2
+Endpoint close to other copper /RTC_AON (0, 51, 394)
+Endpoint close to other copper /RTC_AON (0, 481, 124)
+Traceback (most recent call last):
+  File "D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\tools\resume_v4.py", line 28, in <module>
+    router.connect(a,anchor,a.GetNetname())
+  File "D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\tools\route_design.py", line 120, in connect
+    raise RuntimeError(f'Cannot route {name} {pos(pa)} -> {pos(pb)}; expanded {expanded}')
+RuntimeError: Cannot route /RTC_AON (30.0625, 28.95) -> (73.0625, 1.95); expanded 1500001

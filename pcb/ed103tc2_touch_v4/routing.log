@@ -1,0 +1,36 @@
+Connecting J1 A1 GND
+Routed GND J1.A1 J1. 330518 3.6 s
+Connecting J1 A4 VBUS
+Routed VBUS J1.A4 J1. 428280 4.25 s
+Connecting J1  Net-(J1-CC1)
+Routed Net-(J1-CC1) J1. J1. 342738 3.4 s
+Connecting J1  /USB_D+
+Routed /USB_D+ J1. J1. 387318 3.72 s
+Connecting J1  /USB_D-
+Routed /USB_D- J1. J1. 459809 4.58 s
+Connecting J1 A9 VBUS
+Routed VBUS J1.A9 J1. 391613 4.03 s
+Connecting J1 A12 GND
+Routed GND J1.A12 J1. 324612 3.26 s
+Connecting J1  Net-(J1-CC2)
+Routed Net-(J1-CC2) J1. J1. 367143 3.56 s
+Connecting J1  /USB_D+
+Routed /USB_D+ J1. J1. 10 0.0 s
+Connecting J1  /USB_D-
+Routed /USB_D- J1. J1. 109 0.0 s
+Connecting J1 S1 GND
+Routed GND J1.S1 J1. 268799 2.88 s
+Connecting J1 S1 GND
+Routed GND J1.S1 J1. 297438 3.2 s
+Connecting J1 S1 GND
+Routed GND J1.S1 J1. 211135 2.05 s
+Connecting J1 S1 GND
+Routed GND J1.S1 J1. 213145 2.22 s
+Connecting D9 1 Net-(D9-K)
+Endpoint close to other copper Net-(D9-K) (0, 601, 35)
+Traceback (most recent call last):
+  File "D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\tools\layout_v4.py", line 57, in <module>
+    router.connect(a,anchor,name)
+  File "D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\tools\route_design.py", line 120, in connect
+    raise RuntimeError(f'Cannot route {name} {pos(pa)} -> {pos(pb)}; expanded {expanded}')
+RuntimeError: Cannot route Net-(D9-K) (85.0625, -7.0) -> (39.458, 59.662); expanded 1

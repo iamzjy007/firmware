@@ -1,0 +1,53 @@
+{
+  "status": "proposal_only_not_routed_not_tooling_release",
+  "units": "mm",
+  "view": "portrait front view; top interfaces x increases to viewer right; PCB front/back mirroring must be handled in assembly",
+  "body": [
+    202,
+    238
+  ],
+  "pcb_nominal": [
+    100,
+    75
+  ],
+  "pcb_projected_x": [
+    51,
+    151
+  ],
+  "interface_centres_body_x": {
+    "usb_c": 101,
+    "charge_light": 112,
+    "microSD": 132,
+    "power_switch": 146
+  },
+  "interface_centres_pcb_local_x": {
+    "usb_c": 50,
+    "charge_light": 61,
+    "microSD": 81,
+    "power_switch": 95
+  },
+  "pcb_top_edge_body_y": "TBD from shell wall, connector mouth and support ledge",
+  "screen_extension": {
+    "connector": "retain U6 40 positions 0.5mm pitch; mating nominal 0.30mm subject to drawings",
+    "adapter": "passive 40-to-40, end-to-end 1-to-1 mapping verified by continuity",
+    "cable_lengths_for_prototype_mm": [
+      50,
+      100
+    ],
+    "selected_length_mm": null
+  },
+  "unchanged_electrical_scope": [
+    "ESP32 and GPIO assignments",
+    "TPS651851 HV topology and feedback",
+    "physical power control architecture",
+    "charging current",
+    "USB data architecture",
+    "screen pinout"
+  ],
+  "not_implemented": [
+    "connector relocation",
+    "LED relocation",
+    "updated board routing and DRC",
+    "mechanical assembly and cable selection"
+  ]
+}

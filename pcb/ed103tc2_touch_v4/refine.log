@@ -1,0 +1,10 @@
+Relocate D9 1
+Routed Net-(D9-K) D9.1 D9. 19045 0.16 s
+Relocate D9 2
+Endpoint close to other copper Net-(D10-K) (0, 589, 25)
+Traceback (most recent call last):
+  File "D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\tools\refine_v4.py", line 26, in <module>
+    router.connect(a,q,name)
+  File "D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\tools\route_design.py", line 120, in connect
+    raise RuntimeError(f'Cannot route {name} {pos(pa)} -> {pos(pb)}; expanded {expanded}')
+RuntimeError: Cannot route Net-(D10-K) (83.9375, -8.0) -> (87.0, -4.9375); expanded 1

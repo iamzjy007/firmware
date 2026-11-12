@@ -1,0 +1,26 @@
+Adding duplicate image handler for 'PNG file'
+Adding duplicate image handler for 'JPEG file'
+Adding duplicate image handler for 'TIFF file'
+Adding duplicate image handler for 'GIF file'
+Adding duplicate image handler for 'PNM file'
+Adding duplicate image handler for 'PCX file'
+Adding duplicate image handler for 'IFF file'
+Adding duplicate image handler for 'Windows icon file'
+Adding duplicate image handler for 'Windows cursor file'
+Adding duplicate image handler for 'Windows animated cursor file'
+Adding duplicate image handler for 'TGA file'
+Adding duplicate image handler for 'XPM file'
+Connecting SW3 1
+Routed GND SW3.1 SW3. 18258 0.2 s
+Connecting SW3 2
+Routed /PWR_EN SW3.2 SW3.2 126235 1.11 s
+Connecting SW3 3
+Routed /VIN_RAW SW3.3 SW3.3 123399 1.0 s
+Connecting SW3 SH
+Routed GND SW3.SH SW3. 18442 0.19 s
+Connecting SW3 SH
+Routed GND SW3.SH SW3. 25241 0.22 s
+Connecting SW3 SH
+Routed GND SW3.SH SW3. 2911 0.03 s
+Connecting SW3 SH
+Routed GND SW3.SH SW3. 1372 0.01 s

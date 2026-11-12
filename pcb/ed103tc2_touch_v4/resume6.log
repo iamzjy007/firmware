@@ -1,0 +1,26 @@
+Adding duplicate image handler for 'PNG file'
+Adding duplicate image handler for 'JPEG file'
+Adding duplicate image handler for 'TIFF file'
+Adding duplicate image handler for 'GIF file'
+Adding duplicate image handler for 'PNM file'
+Adding duplicate image handler for 'PCX file'
+Adding duplicate image handler for 'IFF file'
+Adding duplicate image handler for 'Windows icon file'
+Adding duplicate image handler for 'Windows cursor file'
+Adding duplicate image handler for 'Windows animated cursor file'
+Adding duplicate image handler for 'TGA file'
+Adding duplicate image handler for 'XPM file'
+Connecting U14 1
+Routed GND U14.1 U14. 3128 0.03 s
+Connecting U14 2
+Routed /RTC_AON U14.2 U7.8 667174 6.39 s
+Connecting U14 3
+Routed /VIN_RAW U14.3 Q1.2 52087 0.41 s
+Connecting C48 1
+Routed /VIN_RAW C48.1 Q1.2 52544 0.41 s
+Connecting C48 2
+Routed GND C48.2 C48. 1524 0.01 s
+Connecting C49 1
+Routed /RTC_AON C49.1 U7.8 616944 5.8 s
+Connecting C49 2
+Routed GND C49.2 C49. 2054 0.01 s

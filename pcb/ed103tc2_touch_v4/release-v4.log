@@ -1,0 +1,125 @@
+发现 0 条违规项
+已将 ERC 报告保存到文件 D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\mainboard\erc.json
+发现 0 条违规项
+发现 0 个未连接的项目
+发现 0 个原理图一致性问题
+保存 DRC 报告到 D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\mainboard\drc.json
+Plotted to 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\mainboard\manufacturing\ed103tc2-main-v1-F_Cu.gtl'.
+Plotted to 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\mainboard\manufacturing\ed103tc2-main-v1-In1_Cu.g1'.
+Plotted to 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\mainboard\manufacturing\ed103tc2-main-v1-In2_Cu.g2'.
+Plotted to 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\mainboard\manufacturing\ed103tc2-main-v1-B_Cu.gbl'.
+Plotted to 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\mainboard\manufacturing\ed103tc2-main-v1-F_Paste.gtp'.
+Plotted to 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\mainboard\manufacturing\ed103tc2-main-v1-B_Paste.gbp'.
+Plotted to 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\mainboard\manufacturing\ed103tc2-main-v1-F_Silkscreen.gto'.
+Plotted to 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\mainboard\manufacturing\ed103tc2-main-v1-B_Silkscreen.gbo'.
+Plotted to 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\mainboard\manufacturing\ed103tc2-main-v1-F_Mask.gts'.
+Plotted to 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\mainboard\manufacturing\ed103tc2-main-v1-B_Mask.gbs'.
+Plotted to 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\mainboard\manufacturing\ed103tc2-main-v1-Edge_Cuts.gm1'.
+已创建文件 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\mainboard\manufacturing\ed103tc2-main-v1-PTH.drl'
+已创建文件 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\mainboard\manufacturing\ed103tc2-main-v1-NPTH.drl'
+完成。
+Plotted to 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\mainboard\preview-top.svg'.
+Done.
+已绘制到 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\mainboard\schematic-svg\ed103tc2-main-v1.svg'。
+完成。
+发现 0 条违规项
+已将 ERC 报告保存到文件 D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\touchboard\erc.json
+发现 0 条违规项
+发现 0 个未连接的项目
+发现 0 个原理图一致性问题
+保存 DRC 报告到 D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\touchboard\drc.json
+Plotted to 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\touchboard\manufacturing\ed103tc2-touch5-v1-F_Cu.gtl'.
+Plotted to 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\touchboard\manufacturing\ed103tc2-touch5-v1-B_Cu.gbl'.
+Plotted to 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\touchboard\manufacturing\ed103tc2-touch5-v1-F_Paste.gtp'.
+Plotted to 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\touchboard\manufacturing\ed103tc2-touch5-v1-B_Paste.gbp'.
+Plotted to 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\touchboard\manufacturing\ed103tc2-touch5-v1-F_Silkscreen.gto'.
+Plotted to 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\touchboard\manufacturing\ed103tc2-touch5-v1-B_Silkscreen.gbo'.
+Plotted to 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\touchboard\manufacturing\ed103tc2-touch5-v1-F_Mask.gts'.
+Plotted to 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\touchboard\manufacturing\ed103tc2-touch5-v1-B_Mask.gbs'.
+Plotted to 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\touchboard\manufacturing\ed103tc2-touch5-v1-Edge_Cuts.gm1'.
+已创建文件 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\touchboard\manufacturing\ed103tc2-touch5-v1-PTH.drl'
+已创建文件 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\touchboard\manufacturing\ed103tc2-touch5-v1-NPTH.drl'
+完成。
+Plotted to 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\touchboard\preview-top.svg'.
+Done.
+已绘制到 'D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\touchboard\schematic-svg\ed103tc2-touch5-v1.svg'。
+完成。
+{
+  "status": "ENGINEERING_PROTOTYPE_REQUIRES_HARDWARE_VALIDATION",
+  "kicad": "9.0.7",
+  "date": "2026-11-12",
+  "boards": {
+    "mainboard": {
+      "erc": 0,
+      "drc": 0,
+      "unconnected": 0,
+      "schematic_parity": 0,
+      "drc_exclusions": [],
+      "inherited_ignored_rule_categories": [
+        "footprint_filters_mismatch",
+        "missing_courtyard",
+        "npth_inside_courtyard",
+        "pth_inside_courtyard"
+      ],
+      "min_global_clearance_mm": 0.16,
+      "min_copper_edge_clearance_mm": 0.2,
+      "assembly_components": 123,
+      "dnp_components": 7
+    },
+    "touchboard": {
+      "erc": 0,
+      "drc": 0,
+      "unconnected": 0,
+      "schematic_parity": 0,
+      "drc_exclusions": [],
+      "inherited_ignored_rule_categories": [
+        "footprint_filters_mismatch",
+        "missing_courtyard",
+        "npth_inside_courtyard",
+        "pth_inside_courtyard"
+      ],
+      "min_global_clearance_mm": 0.16,
+      "min_copper_edge_clearance_mm": 0.2,
+      "assembly_components": 7,
+      "dnp_components": 0
+    }
+  },
+  "netlist_audit": {
+    "screen_critical_pins_checked": 35,
+    "screen_test_pin34": "EPD_VDD",
+    "physical_power_design": {
+      "switch": "SW3 MSK12C02",
+      "system_load_switch": "U12 TPS22918DBVR",
+      "usb_charging_before_system_switch": true,
+      "uart_isolation": "U13 TX/RX/DTR/RTS",
+      "battery_adc_isolation": "Q2 BSS138",
+      "rtc_keepalive": "U14 RTC_AON",
+      "hardware_power_states_tested": false
+    },
+    "vgh_feedback": "R23 1M / R24 37.0k 1%",
+    "touch_channels": "CS2..CS6",
+    "tp4056_exposed_pad9": "GND",
+    "electrodes_have_no_mask_or_paste_openings": true,
+    "firmware_pin_profile_checked": true
+  },
+  "firmware": {
+    "idf_version": "5.3.5",
+    "build": "existing_binaries_reused",
+    "flashed_or_hardware_tested": false
+  },
+  "unverified": [
+    "OFF current and USB back-power measurements",
+    "charge-only operation with SW3 OFF",
+    "switch travel and enclosure actuator",
+    "RTC retention across OFF/ON and battery removal",
+    "power ramp/inrush and abrupt TF write power loss",
+    "screen physical connector orientation and revision",
+    "worst-case negative gate current",
+    "VCOM per panel",
+    "waveforms and temperature behavior",
+    "touch overlay calibration and EMI/ESD",
+    "sourcing and PCBA rotations",
+    "complete reader application port"
+  ]
+}
+Packaged D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4_prototype_sources.zip 9800514 bytes

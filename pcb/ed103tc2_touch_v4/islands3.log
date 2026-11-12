@@ -1,0 +1,20 @@
+Remaining islands 9
+Routed GND R15. SW2.2 2190 0.02 s
+Remaining islands 8
+Routed GND R15. R15. 4658 0.04 s
+Remaining islands 7
+Routed /EN R15. R15. 10547 0.07 s
+Remaining islands 6
+Routed /UART_3.3V R15. R15. 47942 0.36 s
+Remaining islands 5
+Deferred Cannot route /SCL (45.6, 12.5) -> (52.7, 15.4); expanded 1500001
+Routed /SCL R15. R15. 285072 2.36 s
+Remaining islands 4
+Routed /SCL R15. R15. 605593 5.37 s
+Remaining islands 3
+Routed /IO0 R15. SW2.1 41351 0.28 s
+Remaining islands 2
+Routed /VIN_RAW R15. R15. 207 0.0 s
+Remaining islands 1
+Routed /CH_TXD R15. R15. 111896 1.02 s
+Remaining islands 0

@@ -1,0 +1,18 @@
+Remaining islands 5
+Routed /USB_D- J1.A7 R15. 1354 0.01 s
+Remaining islands 4
+Routed /USB_D- J1.B7 R15. 195 0.0 s
+Remaining islands 3
+Routed /USB_D+ J1.A6 R15. 144 0.0 s
+Remaining islands 2
+Endpoint close to other copper /EXT3 (0, 713, 470)
+Deferred Cannot route /EXT3 (66.975, 23.1) -> (60.630172, 13.01); expanded 1500001
+Routed /EXT5 R15. U2.8 893150 8.78 s
+Remaining islands 1
+Endpoint close to other copper /EXT3 (0, 713, 470)
+Deferred Cannot route /EXT3 (66.975, 23.1) -> (60.630172, 13.01); expanded 441
+Traceback (most recent call last):
+  File "D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\tools\repair_islands_v4.py", line 32, in <module>
+    if not routed:raise RuntimeError('No remaining island could be routed safely')
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: No remaining island could be routed safely

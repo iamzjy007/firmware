@@ -1,0 +1,24 @@
+Adding duplicate image handler for 'PNG file'
+Adding duplicate image handler for 'JPEG file'
+Adding duplicate image handler for 'TIFF file'
+Adding duplicate image handler for 'GIF file'
+Adding duplicate image handler for 'PNM file'
+Adding duplicate image handler for 'PCX file'
+Adding duplicate image handler for 'IFF file'
+Adding duplicate image handler for 'Windows icon file'
+Adding duplicate image handler for 'Windows cursor file'
+Adding duplicate image handler for 'Windows animated cursor file'
+Adding duplicate image handler for 'TGA file'
+Adding duplicate image handler for 'XPM file'
+Connecting D8 1
+Routed Net-(D8-K) D8.1 D8.1 606459 6.57 s
+Connecting D8 2
+Routed Net-(D10-K) D8.2 D8.2 602118 6.69 s
+Connecting J9 2
+Endpoint close to other copper /IO0 (0, 811, 138)
+Traceback (most recent call last):
+  File "D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\tools\resume_v4.py", line 23, in <module>
+    router.connect(a,anchor,a.GetNetname())
+  File "D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\tools\route_design.py", line 120, in connect
+    raise RuntimeError(f'Cannot route {name} {pos(pa)} -> {pos(pb)}; expanded {expanded}')
+RuntimeError: Cannot route /IO0 (108.075, 3.35) -> (106.075, 3.35); expanded 1500001

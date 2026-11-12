@@ -1,0 +1,99 @@
+{
+  "status": "nominal concept only; not tooling release",
+  "units": "mm",
+  "portrait_body": {
+    "width": 202,
+    "height": 238,
+    "thickness_target": 9.6,
+    "local_max_target": 10.8,
+    "corner_radius": 6
+  },
+  "active_area": {
+    "x": 22.375,
+    "y": 14.17,
+    "width": 157.25,
+    "height": 209.66
+  },
+  "page_controls": {
+    "P1": [
+      8,
+      30
+    ],
+    "P2": [
+      194,
+      30
+    ],
+    "P3": [
+      8,
+      208
+    ],
+    "P4": [
+      194,
+      208
+    ]
+  },
+  "page_pad_envelope": [
+    8,
+    28
+  ],
+  "utility_controls": {
+    "B": [
+      83,
+      231
+    ],
+    "M": [
+      119,
+      231
+    ]
+  },
+  "top_edge_interfaces": {
+    "usb_c_x": 101,
+    "charge_light_x": 109,
+    "microSD_x": 130,
+    "power_x": 146
+  },
+  "rotation": "CCW 90 degrees: x_new=y, y_new=202-x",
+  "stand": {
+    "pivot_distance_from_bottom": 130,
+    "effective_leg_length": 130,
+    "angles_deg": [
+      50,
+      60,
+      70
+    ],
+    "support_depth_mm": {
+      "50": 167.125,
+      "60": 130.0,
+      "70": 88.925
+    }
+  },
+  "mass_budget_g": {
+    "display": 67,
+    "battery": 61,
+    "boards": 45,
+    "chassis": 50,
+    "shells": 58,
+    "inputs": 18,
+    "assembly": 21,
+    "reserve": 20
+  },
+  "accessory_mass_budget_g": [
+    140,
+    180
+  ],
+  "mass_budget_total_g": 340,
+  "pcb_layout_status": "V4 WORK IN PROGRESS; not manufacturing or tooling release",
+  "panel_reference": {
+    "glass_mm": [
+      174.4,
+      216.7
+    ],
+    "overall_flex_projection_mm": 45.32,
+    "terminal_segment_mm": 26.0,
+    "stiffener_length_mm": 5.0,
+    "contact_pitch_mm": 0.5,
+    "contact_span_mm": 19.5,
+    "tail_width_mm": 20.5,
+    "warning": "overall projection is not freely bendable length; do not infer safe bend radius from photograph"
+  }
+}

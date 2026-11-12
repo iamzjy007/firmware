@@ -1,0 +1,125 @@
+Remaining islands 16
+Routed GND SW2.2 R15. 13369 0.1 s
+Remaining islands 15
+Routed /EN R15. R15. 29733 0.2 s
+Remaining islands 14
+Endpoint close to other copper /USB_D- (0, 498, 65)
+Deferred Cannot route /USB_D- (74.75, -3.955) -> (74.75, -1.5); expanded 1
+Endpoint close to other copper /USB_D- (0, 508, 65)
+Endpoint close to other copper /USB_D- (0, 498, 65)
+Deferred Cannot route /USB_D- (75.75, -3.955) -> (74.75, -3.955); expanded 1
+Endpoint close to other copper /USB_D+ (0, 502, 65)
+Endpoint close to other copper /USB_D+ (0, 492, 65)
+Deferred Cannot route /USB_D+ (75.25, -3.955) -> (74.25, -3.955); expanded 1
+Routed /IO0 R15. SW2.1 684 0.0 s
+Remaining islands 13
+Endpoint close to other copper /USB_D- (0, 498, 65)
+Deferred Cannot route /USB_D- (74.75, -3.955) -> (74.75, -1.5); expanded 1
+Endpoint close to other copper /USB_D- (0, 508, 65)
+Endpoint close to other copper /USB_D- (0, 498, 65)
+Deferred Cannot route /USB_D- (75.75, -3.955) -> (74.75, -3.955); expanded 1
+Endpoint close to other copper /USB_D+ (0, 502, 65)
+Endpoint close to other copper /USB_D+ (0, 492, 65)
+Deferred Cannot route /USB_D+ (75.25, -3.955) -> (74.25, -3.955); expanded 1
+Routed /IO0 R15. R15. 670 0.0 s
+Remaining islands 12
+Endpoint close to other copper /USB_D- (0, 498, 65)
+Deferred Cannot route /USB_D- (74.75, -3.955) -> (74.75, -1.5); expanded 1
+Endpoint close to other copper /USB_D- (0, 508, 65)
+Endpoint close to other copper /USB_D- (0, 498, 65)
+Deferred Cannot route /USB_D- (75.75, -3.955) -> (74.75, -3.955); expanded 1
+Endpoint close to other copper /USB_D+ (0, 502, 65)
+Endpoint close to other copper /USB_D+ (0, 492, 65)
+Deferred Cannot route /USB_D+ (75.25, -3.955) -> (74.25, -3.955); expanded 1
+Routed /IO0 R15. R15. 1828 0.01 s
+Remaining islands 11
+Endpoint close to other copper /USB_D- (0, 498, 65)
+Deferred Cannot route /USB_D- (74.75, -3.955) -> (74.75, -1.5); expanded 1
+Endpoint close to other copper /USB_D- (0, 508, 65)
+Endpoint close to other copper /USB_D- (0, 498, 65)
+Deferred Cannot route /USB_D- (75.75, -3.955) -> (74.75, -3.955); expanded 1
+Endpoint close to other copper /USB_D+ (0, 502, 65)
+Endpoint close to other copper /USB_D+ (0, 492, 65)
+Deferred Cannot route /USB_D+ (75.25, -3.955) -> (74.25, -3.955); expanded 1
+Routed /EXT2 U2.5 R15. 2244 0.02 s
+Remaining islands 10
+Endpoint close to other copper /USB_D- (0, 498, 65)
+Deferred Cannot route /USB_D- (74.75, -3.955) -> (74.75, -1.5); expanded 1
+Endpoint close to other copper /USB_D- (0, 508, 65)
+Endpoint close to other copper /USB_D- (0, 498, 65)
+Deferred Cannot route /USB_D- (75.75, -3.955) -> (74.75, -3.955); expanded 1
+Endpoint close to other copper /USB_D+ (0, 502, 65)
+Endpoint close to other copper /USB_D+ (0, 492, 65)
+Deferred Cannot route /USB_D+ (75.25, -3.955) -> (74.25, -3.955); expanded 1
+Endpoint close to other copper /EXT3 (0, 356, 235)
+Deferred Cannot route /EXT3 (66.975, 23.1) -> (60.630172, 13.01); expanded 1500001
+Routed /EXT4 U2.7 R15. 21505 0.14 s
+Remaining islands 9
+Endpoint close to other copper /USB_D- (0, 498, 65)
+Deferred Cannot route /USB_D- (74.75, -3.955) -> (74.75, -1.5); expanded 1
+Endpoint close to other copper /USB_D- (0, 508, 65)
+Endpoint close to other copper /USB_D- (0, 498, 65)
+Deferred Cannot route /USB_D- (75.75, -3.955) -> (74.75, -3.955); expanded 1
+Endpoint close to other copper /USB_D+ (0, 502, 65)
+Endpoint close to other copper /USB_D+ (0, 492, 65)
+Deferred Cannot route /USB_D+ (75.25, -3.955) -> (74.25, -3.955); expanded 1
+Endpoint close to other copper /EXT3 (0, 356, 235)
+Deferred Cannot route /EXT3 (66.975, 23.1) -> (60.630172, 13.01); expanded 158
+Deferred Cannot route /EXT5 (52.195, 11.3) -> (65.675, 23.1); expanded 1500001
+Routed /EXT6 R15. U2.9 238396 1.88 s
+Remaining islands 8
+Endpoint close to other copper /USB_D- (0, 498, 65)
+Deferred Cannot route /USB_D- (74.75, -3.955) -> (74.75, -1.5); expanded 1
+Endpoint close to other copper /USB_D- (0, 508, 65)
+Endpoint close to other copper /USB_D- (0, 498, 65)
+Deferred Cannot route /USB_D- (75.75, -3.955) -> (74.75, -3.955); expanded 1
+Endpoint close to other copper /USB_D+ (0, 502, 65)
+Endpoint close to other copper /USB_D+ (0, 492, 65)
+Deferred Cannot route /USB_D+ (75.25, -3.955) -> (74.25, -3.955); expanded 1
+Endpoint close to other copper /EXT3 (0, 356, 235)
+Deferred Cannot route /EXT3 (66.975, 23.1) -> (60.630172, 13.01); expanded 158
+Deferred Cannot route /EXT5 (52.195, 11.3) -> (65.675, 23.1); expanded 1500001
+Routed /EXT7 R15. R15. 6057 0.04 s
+Remaining islands 7
+Endpoint close to other copper /USB_D- (0, 498, 65)
+Deferred Cannot route /USB_D- (74.75, -3.955) -> (74.75, -1.5); expanded 1
+Endpoint close to other copper /USB_D- (0, 508, 65)
+Endpoint close to other copper /USB_D- (0, 498, 65)
+Deferred Cannot route /USB_D- (75.75, -3.955) -> (74.75, -3.955); expanded 1
+Endpoint close to other copper /USB_D+ (0, 502, 65)
+Endpoint close to other copper /USB_D+ (0, 492, 65)
+Deferred Cannot route /USB_D+ (75.25, -3.955) -> (74.25, -3.955); expanded 1
+Endpoint close to other copper /EXT3 (0, 356, 235)
+Deferred Cannot route /EXT3 (66.975, 23.1) -> (60.630172, 13.01); expanded 158
+Deferred Cannot route /EXT5 (52.195, 11.3) -> (65.675, 23.1); expanded 1500001
+Routed /PWR_EN R15. R15. 42658 0.34 s
+Remaining islands 6
+Endpoint close to other copper /USB_D- (0, 498, 65)
+Deferred Cannot route /USB_D- (74.75, -3.955) -> (74.75, -1.5); expanded 1
+Endpoint close to other copper /USB_D- (0, 508, 65)
+Endpoint close to other copper /USB_D- (0, 498, 65)
+Deferred Cannot route /USB_D- (75.75, -3.955) -> (74.75, -3.955); expanded 1
+Endpoint close to other copper /USB_D+ (0, 502, 65)
+Endpoint close to other copper /USB_D+ (0, 492, 65)
+Deferred Cannot route /USB_D+ (75.25, -3.955) -> (74.25, -3.955); expanded 1
+Endpoint close to other copper /EXT3 (0, 356, 235)
+Deferred Cannot route /EXT3 (66.975, 23.1) -> (60.630172, 13.01); expanded 158
+Deferred Cannot route /EXT5 (52.195, 11.3) -> (65.675, 23.1); expanded 1500001
+Routed /VIN_RAW R15. R15. 101 0.0 s
+Remaining islands 5
+Endpoint close to other copper /USB_D- (0, 498, 65)
+Deferred Cannot route /USB_D- (74.75, -3.955) -> (74.75, -1.5); expanded 1
+Endpoint close to other copper /USB_D- (0, 508, 65)
+Endpoint close to other copper /USB_D- (0, 498, 65)
+Deferred Cannot route /USB_D- (75.75, -3.955) -> (74.75, -3.955); expanded 1
+Endpoint close to other copper /USB_D+ (0, 502, 65)
+Endpoint close to other copper /USB_D+ (0, 492, 65)
+Deferred Cannot route /USB_D+ (75.25, -3.955) -> (74.25, -3.955); expanded 1
+Endpoint close to other copper /EXT3 (0, 356, 235)
+Deferred Cannot route /EXT3 (66.975, 23.1) -> (60.630172, 13.01); expanded 158
+Deferred Cannot route /EXT5 (52.195, 11.3) -> (65.675, 23.1); expanded 1500001
+Traceback (most recent call last):
+  File "D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v4\tools\repair_islands_v4.py", line 32, in <module>
+    if not routed:raise RuntimeError('No remaining island could be routed safely')
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: No remaining island could be routed safely
