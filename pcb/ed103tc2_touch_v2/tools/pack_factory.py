@@ -9,7 +9,7 @@ for board in ['mainboard','touchboard']:
     for name in ['assembly_bom.csv','assembly_pos.csv']:
         p=ROOT/board/name;targets[f'{board}/{name}']=p
     for p in (ROOT/board).glob('*-gerbers.zip'):targets[f'{board}/{p.name}']=p
-for name in ['FACTORY_HANDOFF.md','FACTORY_BOM_SPEC.md','PROCUREMENT_CANDIDATES.csv','VALIDATION.json','SHA256.json','QUICK_BUTTON_PROTOTYPE.md','BATTERY_AND_PANEL_SETUP.md']:
+for name in ['FACTORY_HANDOFF.md','FACTORY_BOM_SPEC.md','PROCUREMENT_CANDIDATES.csv','VALIDATION.json','SHA256.json','QUICK_BUTTON_PROTOTYPE.md','BATTERY_AND_PANEL_SETUP.md','ENCLOSURE_INTERFACE_REVIEW.md']:
     targets[name]=ROOT/name
 targets['reference_drawings/C2856837-recovered.pdf']=ROOT/'references/C2856837-recovered.pdf'
 with zipfile.ZipFile(ROOT.parent/'ED103TC2_V2_FACTORY_QUOTE.zip','w',zipfile.ZIP_DEFLATED) as z:

@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/vroland/epdiy-hardware",
+  "commit": "d0b08796f42426549c3c7dc4126615230c8961e4",
+  "base": "epdiy-v7",
+  "third_party_epdiy_modify_used": false,
+  "kicad": "9.0.7",
+  "date": "2026-11-10"
+}

@@ -1,0 +1,14 @@
+(footprint
+  "E4"
+  (version 20241229)
+  (generator "pcbnew")
+  (generator_version "9.0")
+  (layer "F.Cu")
+  (property "Reference" "E4" (at 0 0 0) (layer "F.SilkS") (hide yes) (uuid "43538593-6ece-4be3-90b9-47cdb8250253") (effects (font (size 1.27 1.27) (thickness 0.15))))
+  (property "Value" "BACK" (at 0 0 0) (layer "F.Fab") (hide yes) (uuid "6202237e-af0a-4ec4-82f1-036696b4bf5d") (effects (font (size 1.27 1.27) (thickness 0.15))))
+  (property "Datasheet" "" (at 0 0 0) (layer "F.Fab") (hide yes) (uuid "61d1f932-e411-40aa-a15a-8fb52e929876") (effects (font (size 1.27 1.27) (thickness 0.15))))
+  (property "Description" "" (at 0 0 0) (layer "F.Fab") (hide yes) (uuid "eebf9969-6fbd-4580-8872-a36de69f436a") (effects (font (size 1.27 1.27) (thickness 0.15))))
+  (attr smd exclude_from_bom exclude_from_pos_files)
+  (pad "1" smd circle (at 0 0) (size 14 14) (layers "F.Cu") (uuid "890f80c7-c60f-494b-b433-2d3b5439399d"))
+  (embedded_fonts no)
+)

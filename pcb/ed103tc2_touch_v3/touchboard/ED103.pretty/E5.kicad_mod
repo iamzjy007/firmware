@@ -1,0 +1,14 @@
+(footprint
+  "E5"
+  (version 20241229)
+  (generator "pcbnew")
+  (generator_version "9.0")
+  (layer "F.Cu")
+  (property "Reference" "E5" (at 0 0 0) (layer "F.SilkS") (hide yes) (uuid "f16b079b-fab4-4a79-a8b3-15c29c980dbc") (effects (font (size 1.27 1.27) (thickness 0.15))))
+  (property "Value" "HOME/WAKE" (at 0 0 0) (layer "F.Fab") (hide yes) (uuid "8a844e76-da2c-48f1-9316-4af4504f3aa3") (effects (font (size 1.27 1.27) (thickness 0.15))))
+  (property "Datasheet" "" (at 0 0 0) (layer "F.Fab") (hide yes) (uuid "58a30e2e-e2d7-413a-8746-6358460c5904") (effects (font (size 1.27 1.27) (thickness 0.15))))
+  (property "Description" "" (at 0 0 0) (layer "F.Fab") (hide yes) (uuid "b242617a-839e-4169-940f-cc7ffeb369b7") (effects (font (size 1.27 1.27) (thickness 0.15))))
+  (attr smd exclude_from_bom exclude_from_pos_files)
+  (pad "1" smd circle (at 0 0) (size 14 14) (layers "F.Cu") (uuid "dd582a07-9bb4-47e8-b6e8-d404f4394105"))
+  (embedded_fonts no)
+)

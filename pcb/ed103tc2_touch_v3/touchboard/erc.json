@@ -1,0 +1,14 @@
+{
+    "$schema": "https://schemas.kicad.org/erc.v1.json",
+    "coordinate_units": "mm",
+    "date": "2026-11-12T10:01:37+0800",
+    "kicad_version": "9.0.7",
+    "sheets": [
+        {
+            "path": "/",
+            "uuid_path": "/9496bb7d-c7ae-4b5b-850b-c483e568b217",
+            "violations": []
+        }
+    ],
+    "source": "ed103tc2-touch5-v1.kicad_sch"
+}

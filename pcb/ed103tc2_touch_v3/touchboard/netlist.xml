@@ -1,0 +1,535 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<export version="E">
+  <design>
+    <source>D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v3\touchboard\ed103tc2-touch5-v1.kicad_sch</source>
+    <date>2026-11-12T10:01:36+0800</date>
+    <tool>Eeschema 9.0.7</tool>
+    <textvar name="git_hash">ED103TC2 touch v1.0</textvar>
+    <sheet number="1" name="/" tstamps="/">
+      <title_block>
+        <title>ED103TC2 five-key capacitive panel</title>
+        <company/>
+        <rev>v1.0 prototype</rev>
+        <date>2026-11-10</date>
+        <source>ed103tc2-touch5-v1.kicad_sch</source>
+        <comment number="1" value="CAP1206-1-SL-TR / I2C 0x28 / 3.3V"/>
+        <comment number="2" value=""/>
+        <comment number="3" value="License: CC-BY-SA-4.0"/>
+        <comment number="4" value=""/>
+        <comment number="5" value=""/>
+        <comment number="6" value=""/>
+        <comment number="7" value=""/>
+        <comment number="8" value=""/>
+        <comment number="9" value=""/>
+      </title_block>
+    </sheet>
+  </design>
+  <components>
+    <comp ref="C1">
+      <value>100nF</value>
+      <footprint>ED103:C1</footprint>
+      <fields>
+        <field name="Footprint">ED103:C1</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="ED103" part="C1" description=""/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="ed103tc2-touch5-v1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>88e48601-28e1-4d10-a3d1-1fa7a96ab7a0</tstamps>
+    </comp>
+    <comp ref="C2">
+      <value>1uF/10V</value>
+      <footprint>ED103:C2</footprint>
+      <fields>
+        <field name="Footprint">ED103:C2</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="ED103" part="C2" description=""/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="ed103tc2-touch5-v1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>672898e6-55dc-4244-8b47-703f9f7fc189</tstamps>
+    </comp>
+    <comp ref="E1">
+      <value>PREV</value>
+      <footprint>ED103:E1</footprint>
+      <fields>
+        <field name="Footprint">ED103:E1</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="ED103" part="E1" description=""/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="ed103tc2-touch5-v1.kicad_sch"/>
+      <property name="exclude_from_bom"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>55398f8b-2356-4b66-ba7e-1fb1bc4a973b</tstamps>
+    </comp>
+    <comp ref="E2">
+      <value>NEXT</value>
+      <footprint>ED103:E2</footprint>
+      <fields>
+        <field name="Footprint">ED103:E2</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="ED103" part="E2" description=""/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="ed103tc2-touch5-v1.kicad_sch"/>
+      <property name="exclude_from_bom"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>898f516f-c921-4a2d-8305-463360d7513b</tstamps>
+    </comp>
+    <comp ref="E3">
+      <value>OK</value>
+      <footprint>ED103:E3</footprint>
+      <fields>
+        <field name="Footprint">ED103:E3</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="ED103" part="E3" description=""/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="ed103tc2-touch5-v1.kicad_sch"/>
+      <property name="exclude_from_bom"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>2f4b27eb-9ad2-4615-b6d2-edf5aa2bcbeb</tstamps>
+    </comp>
+    <comp ref="E4">
+      <value>BACK</value>
+      <footprint>ED103:E4</footprint>
+      <fields>
+        <field name="Footprint">ED103:E4</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="ED103" part="E4" description=""/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="ed103tc2-touch5-v1.kicad_sch"/>
+      <property name="exclude_from_bom"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>fad565aa-9751-4974-b4d2-4c7d881f6845</tstamps>
+    </comp>
+    <comp ref="E5">
+      <value>HOME/WAKE</value>
+      <footprint>ED103:E5</footprint>
+      <fields>
+        <field name="Footprint">ED103:E5</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="ED103" part="E5" description=""/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="ed103tc2-touch5-v1.kicad_sch"/>
+      <property name="exclude_from_bom"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>b7f15eac-ffb5-4bdd-9371-c90999b0e422</tstamps>
+    </comp>
+    <comp ref="H1">
+      <value>M2 NPTH</value>
+      <footprint>ED103:H1</footprint>
+      <fields>
+        <field name="Footprint">ED103:H1</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="ED103" part="H1" description=""/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="ed103tc2-touch5-v1.kicad_sch"/>
+      <property name="exclude_from_bom"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>dc45a540-1203-4ee0-9da4-452694cc0eed</tstamps>
+    </comp>
+    <comp ref="H2">
+      <value>M2 NPTH</value>
+      <footprint>ED103:H2</footprint>
+      <fields>
+        <field name="Footprint">ED103:H2</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="ED103" part="H2" description=""/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="ed103tc2-touch5-v1.kicad_sch"/>
+      <property name="exclude_from_bom"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>5f86bb24-837b-4c2c-8699-8af306596833</tstamps>
+    </comp>
+    <comp ref="H3">
+      <value>M2 NPTH</value>
+      <footprint>ED103:H3</footprint>
+      <fields>
+        <field name="Footprint">ED103:H3</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="ED103" part="H3" description=""/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="ed103tc2-touch5-v1.kicad_sch"/>
+      <property name="exclude_from_bom"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>d939ad5b-4f7b-4741-8b9e-cf35f983b0b0</tstamps>
+    </comp>
+    <comp ref="H4">
+      <value>M2 NPTH</value>
+      <footprint>ED103:H4</footprint>
+      <fields>
+        <field name="Footprint">ED103:H4</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="ED103" part="H4" description=""/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="ed103tc2-touch5-v1.kicad_sch"/>
+      <property name="exclude_from_bom"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>0899d738-d3ea-4997-af72-77cc0f684ed3</tstamps>
+    </comp>
+    <comp ref="J1">
+      <value>TOUCH / JST PH 6</value>
+      <footprint>ED103:J1</footprint>
+      <fields>
+        <field name="Footprint">ED103:J1</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="ED103" part="J1" description=""/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="ed103tc2-touch5-v1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>461c34fc-da0d-4fce-8b39-3b2f36774fd6</tstamps>
+    </comp>
+    <comp ref="R1">
+      <value>4.7k</value>
+      <footprint>ED103:R1</footprint>
+      <fields>
+        <field name="Footprint">ED103:R1</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="ED103" part="R1" description=""/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="ed103tc2-touch5-v1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>b949e139-5fee-460c-952e-b3a78e83d3b2</tstamps>
+    </comp>
+    <comp ref="R2">
+      <value>4.7k</value>
+      <footprint>ED103:R2</footprint>
+      <fields>
+        <field name="Footprint">ED103:R2</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="ED103" part="R2" description=""/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="ed103tc2-touch5-v1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>366cdcf0-7ae5-4d54-9153-65ab48d7c0c5</tstamps>
+    </comp>
+    <comp ref="R3">
+      <value>4.7k</value>
+      <footprint>ED103:R3</footprint>
+      <fields>
+        <field name="Footprint">ED103:R3</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="ED103" part="R3" description=""/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="ed103tc2-touch5-v1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>900064dd-73f8-44b1-9dfd-fbf1949608b0</tstamps>
+    </comp>
+    <comp ref="U1">
+      <value>CAP1206-1-SL-TR</value>
+      <footprint>ED103:U1</footprint>
+      <fields>
+        <field name="Footprint">ED103:U1</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="ED103" part="U1" description=""/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="ed103tc2-touch5-v1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>9d901c38-dee9-4fdc-8d65-80f7353d4993</tstamps>
+    </comp>
+  </components>
+  <libparts>
+    <libpart lib="ED103" part="C1">
+      <fields>
+        <field name="Reference">C</field>
+        <field name="Value">100nF</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="ED103" part="C2">
+      <fields>
+        <field name="Reference">C</field>
+        <field name="Value">1uF/10V</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="ED103" part="E1">
+      <fields>
+        <field name="Reference">E</field>
+        <field name="Value">PREV</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="ELECTRODE" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="ED103" part="E2">
+      <fields>
+        <field name="Reference">E</field>
+        <field name="Value">NEXT</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="ELECTRODE" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="ED103" part="E3">
+      <fields>
+        <field name="Reference">E</field>
+        <field name="Value">OK</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="ELECTRODE" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="ED103" part="E4">
+      <fields>
+        <field name="Reference">E</field>
+        <field name="Value">BACK</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="ELECTRODE" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="ED103" part="E5">
+      <fields>
+        <field name="Reference">E</field>
+        <field name="Value">HOME/WAKE</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="ELECTRODE" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="ED103" part="H1">
+      <fields>
+        <field name="Reference">H</field>
+        <field name="Value">M2 NPTH</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+    </libpart>
+    <libpart lib="ED103" part="H2">
+      <fields>
+        <field name="Reference">H</field>
+        <field name="Value">M2 NPTH</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+    </libpart>
+    <libpart lib="ED103" part="H3">
+      <fields>
+        <field name="Reference">H</field>
+        <field name="Value">M2 NPTH</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+    </libpart>
+    <libpart lib="ED103" part="H4">
+      <fields>
+        <field name="Reference">H</field>
+        <field name="Value">M2 NPTH</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+    </libpart>
+    <libpart lib="ED103" part="J1">
+      <fields>
+        <field name="Reference">J</field>
+        <field name="Value">TOUCH / JST PH 6</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="3V3" type="passive"/>
+        <pin num="2" name="GND" type="passive"/>
+        <pin num="3" name="SDA" type="passive"/>
+        <pin num="4" name="SCL" type="passive"/>
+        <pin num="5" name="IRQ#" type="passive"/>
+        <pin num="6" name="GND" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="ED103" part="R1">
+      <fields>
+        <field name="Reference">R</field>
+        <field name="Value">4.7k</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="ED103" part="R2">
+      <fields>
+        <field name="Reference">R</field>
+        <field name="Value">4.7k</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="ED103" part="R3">
+      <fields>
+        <field name="Reference">R</field>
+        <field name="Value">4.7k</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="ED103" part="U1">
+      <fields>
+        <field name="Reference">U</field>
+        <field name="Value">CAP1206-1-SL-TR</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="NC" type="no_connect"/>
+        <pin num="2" name="CS1" type="passive"/>
+        <pin num="3" name="ALERT#" type="open_collector"/>
+        <pin num="4" name="SMDAT" type="bidirectional"/>
+        <pin num="5" name="SMCLK" type="input"/>
+        <pin num="6" name="NC" type="no_connect"/>
+        <pin num="7" name="VDD" type="power_in"/>
+        <pin num="8" name="GND" type="power_in"/>
+        <pin num="9" name="CS6" type="passive"/>
+        <pin num="10" name="CS5" type="passive"/>
+        <pin num="11" name="CS4" type="passive"/>
+        <pin num="12" name="CS3" type="passive"/>
+        <pin num="13" name="CS2" type="passive"/>
+        <pin num="14" name="NC" type="no_connect"/>
+      </pins>
+    </libpart>
+  </libparts>
+  <libraries>
+    <library logical="ED103">
+      <uri>D:\private\book\ebook\bible\epdiy\firmware\pcb\ed103tc2_touch_v3\touchboard/ED103.kicad_sym</uri>
+    </library>
+  </libraries>
+  <nets>
+    <net code="1" name="/3.3V" class="Default">
+      <node ref="C1" pin="1" pinfunction="1" pintype="passive"/>
+      <node ref="C2" pin="1" pinfunction="1" pintype="passive"/>
+      <node ref="J1" pin="1" pinfunction="3V3" pintype="passive"/>
+      <node ref="R1" pin="1" pinfunction="1" pintype="passive"/>
+      <node ref="R2" pin="1" pinfunction="1" pintype="passive"/>
+      <node ref="R3" pin="1" pinfunction="1" pintype="passive"/>
+      <node ref="U1" pin="7" pinfunction="VDD" pintype="power_in"/>
+    </net>
+    <net code="2" name="/GND" class="Default">
+      <node ref="C1" pin="2" pinfunction="2" pintype="passive"/>
+      <node ref="C2" pin="2" pinfunction="2" pintype="passive"/>
+      <node ref="J1" pin="2" pinfunction="GND" pintype="passive"/>
+      <node ref="J1" pin="6" pinfunction="GND" pintype="passive"/>
+      <node ref="U1" pin="2" pinfunction="CS1" pintype="passive"/>
+      <node ref="U1" pin="8" pinfunction="GND" pintype="power_in"/>
+    </net>
+    <net code="3" name="/KEY_BACK" class="Default">
+      <node ref="E4" pin="1" pinfunction="ELECTRODE" pintype="passive"/>
+      <node ref="U1" pin="10" pinfunction="CS5" pintype="passive"/>
+    </net>
+    <net code="4" name="/KEY_HOME" class="Default">
+      <node ref="E5" pin="1" pinfunction="ELECTRODE" pintype="passive"/>
+      <node ref="U1" pin="9" pinfunction="CS6" pintype="passive"/>
+    </net>
+    <net code="5" name="/KEY_NEXT" class="Default">
+      <node ref="E2" pin="1" pinfunction="ELECTRODE" pintype="passive"/>
+      <node ref="U1" pin="12" pinfunction="CS3" pintype="passive"/>
+    </net>
+    <net code="6" name="/KEY_OK" class="Default">
+      <node ref="E3" pin="1" pinfunction="ELECTRODE" pintype="passive"/>
+      <node ref="U1" pin="11" pinfunction="CS4" pintype="passive"/>
+    </net>
+    <net code="7" name="/KEY_PREV" class="Default">
+      <node ref="E1" pin="1" pinfunction="ELECTRODE" pintype="passive"/>
+      <node ref="U1" pin="13" pinfunction="CS2" pintype="passive"/>
+    </net>
+    <net code="8" name="/SCL" class="Default">
+      <node ref="J1" pin="4" pinfunction="SCL" pintype="passive"/>
+      <node ref="R2" pin="2" pinfunction="2" pintype="passive"/>
+      <node ref="U1" pin="5" pinfunction="SMCLK" pintype="input"/>
+    </net>
+    <net code="9" name="/SDA" class="Default">
+      <node ref="J1" pin="3" pinfunction="SDA" pintype="passive"/>
+      <node ref="R1" pin="2" pinfunction="2" pintype="passive"/>
+      <node ref="U1" pin="4" pinfunction="SMDAT" pintype="bidirectional"/>
+    </net>
+    <net code="10" name="/TOUCH_IRQ" class="Default">
+      <node ref="J1" pin="5" pinfunction="IRQ#" pintype="passive"/>
+      <node ref="R3" pin="2" pinfunction="2" pintype="passive"/>
+      <node ref="U1" pin="3" pinfunction="ALERT#" pintype="open_collector"/>
+    </net>
+    <net code="11" name="unconnected-(U1-NC-Pad1)" class="Default">
+      <node ref="U1" pin="1" pinfunction="NC" pintype="no_connect"/>
+    </net>
+    <net code="12" name="unconnected-(U1-NC-Pad6)" class="Default">
+      <node ref="U1" pin="6" pinfunction="NC" pintype="no_connect"/>
+    </net>
+    <net code="13" name="unconnected-(U1-NC-Pad14)" class="Default">
+      <node ref="U1" pin="14" pinfunction="NC" pintype="no_connect"/>
+    </net>
+  </nets>
+</export>

@@ -1,0 +1,238 @@
+(footprint "U4"
+	(version 20241229)
+	(generator "pcbnew")
+	(generator_version "9.0")
+	(layer "F.Cu")
+	(descr "SOT666")
+	(tags "SOT-666")
+	(property "Reference" "U4"
+		(at 0.2 -1.7 0)
+		(unlocked yes)
+		(layer "F.SilkS")
+		(uuid "0c59c464-738a-4608-8487-a9c4171b9d7c")
+		(effects
+			(font
+				(size 0.7 0.7)
+				(thickness 0.12)
+			)
+		)
+	)
+	(property "Value" "USBLC6-2P6"
+		(at 1.14 2.13 0)
+		(unlocked yes)
+		(layer "F.Fab")
+		(uuid "075c7d32-173b-4ae0-a6cf-a156ba1af26a")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "a4e1b9d9-4783-4b89-b1b6-3bbb0ab0d94f")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" "Very low capacitance ESD protection diode, 2 data-line, SOT-666"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "7250f338-1e84-4044-a6dc-de26a2e154b0")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "LCSC" "C2827693"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "a123a8db-72dd-4330-9643-cd6fb14df106")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr smd)
+	(fp_line
+		(start -0.8 0.9)
+		(end 0.8 0.9)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "b5dba499-e04b-4336-b05d-54025012e4c1")
+	)
+	(fp_line
+		(start 0.8 -0.9)
+		(end -1.1 -0.9)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "3b7337ed-b4cf-4e21-be2e-1ec95c290316")
+	)
+	(fp_line
+		(start -1.5 -1.1)
+		(end -1.5 1.1)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "89652b78-6e32-4e1a-8ddc-7a81f293e72a")
+	)
+	(fp_line
+		(start -1.5 -1.1)
+		(end 1.5 -1.1)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "7545ec34-56f6-4f22-b959-d04812bc3031")
+	)
+	(fp_line
+		(start -1.5 1.1)
+		(end 1.5 1.1)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "a19d3bb7-f1bb-4db5-85c4-9155369514ba")
+	)
+	(fp_line
+		(start 1.5 1.1)
+		(end 1.5 -1.1)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "424cc558-fbef-4b54-80e7-095d3dc6367e")
+	)
+	(fp_line
+		(start -0.65 -0.53)
+		(end -0.65 0.85)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "a1a28f4c-e516-4daa-a90d-ecf00042f930")
+	)
+	(fp_line
+		(start -0.65 -0.53)
+		(end -0.33 -0.85)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "64fa9e34-8d91-4b0e-8a0d-67452afcda95")
+	)
+	(fp_line
+		(start 0.65 -0.85)
+		(end -0.33 -0.85)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "a3df1769-5220-45fc-8d32-8f8de152226f")
+	)
+	(fp_line
+		(start 0.65 -0.85)
+		(end 0.65 0.85)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "7ad0441d-c733-4721-bde9-e5fd59be6853")
+	)
+	(fp_line
+		(start 0.65 0.85)
+		(end -0.65 0.85)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "3c320028-e0b2-4718-ab7b-052cf55c73e2")
+	)
+	(fp_text user "${REFERENCE}"
+		(at 0 0 90)
+		(layer "F.Fab")
+		(uuid "510919d0-a874-49f1-bf44-6ffca2cbd0c7")
+		(effects
+			(font
+				(size 0.5 0.5)
+				(thickness 0.075)
+			)
+		)
+	)
+	(pad "1" smd rect
+		(at -0.85 -0.5375)
+		(size 0.5 0.375)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "ce767b93-828e-41d8-8097-2dd995d68a76")
+	)
+	(pad "2" smd rect
+		(at -0.925 0)
+		(size 0.65 0.3)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "9b1da9be-16ef-4a34-83da-5b905d6a0523")
+	)
+	(pad "3" smd rect
+		(at -0.85 0.5375)
+		(size 0.5 0.375)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "5b9352f3-4d1a-4cac-aee6-7b8de1f678a2")
+	)
+	(pad "4" smd rect
+		(at 0.85 0.5375)
+		(size 0.5 0.375)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "f13c531b-7281-4cf3-b4e4-5810956cb7b0")
+	)
+	(pad "5" smd rect
+		(at 0.925 0)
+		(size 0.65 0.3)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "1b15609d-fd7b-46b8-9fa7-3042dad6e619")
+	)
+	(pad "6" smd rect
+		(at 0.85 -0.5375)
+		(size 0.5 0.375)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "250a844b-48d0-4596-89cb-d36f6cf90820")
+	)
+	(embedded_fonts no)
+	(model "${KICAD6_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-666.wrl"
+		(offset
+			(xyz 0 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

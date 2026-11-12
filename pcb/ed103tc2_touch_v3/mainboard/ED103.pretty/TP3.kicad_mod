@@ -1,0 +1,97 @@
+(footprint "TP3"
+	(version 20241229)
+	(generator "pcbnew")
+	(generator_version "9.0")
+	(layer "F.Cu")
+	(descr "SMD pad as test Point, diameter 2.5mm")
+	(tags "test point SMD pad")
+	(property "Reference" "TP3"
+		(at -13.25 -15.202 180)
+		(unlocked yes)
+		(layer "F.SilkS")
+		(uuid "82ef5044-8479-4046-9f3a-1609d249fe1f")
+		(effects
+			(font
+				(size 0.7 0.7)
+				(thickness 0.12)
+			)
+		)
+	)
+	(property "Value" "-20V"
+		(at -0.058 2.25 0)
+		(unlocked yes)
+		(layer "F.SilkS")
+		(uuid "77ab9833-b8e5-4a77-b79a-98d1b174a72c")
+		(effects
+			(font
+				(size 0.7 0.7)
+				(thickness 0.12)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "1c637646-f7a2-4316-9a59-baef79d866f1")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" "test point"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "4dc70d22-208a-45db-aa03-434f911c7d91")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr exclude_from_pos_files exclude_from_bom)
+	(fp_circle
+		(center 0 0)
+		(end 0 1.45)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.SilkS")
+		(uuid "c125203e-b844-4176-9017-252a4e2fd881")
+	)
+	(fp_circle
+		(center 0 0)
+		(end 1.75 0)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "745b0195-8c72-4827-8342-d81d5dfdca07")
+	)
+	(fp_text user "${REFERENCE}"
+		(at 0 -2.15 0)
+		(layer "F.Fab")
+		(uuid "f8b7a9d2-2462-4529-bc50-30defcfc5840")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(pad "1" smd circle
+		(at 0 0)
+		(size 2.5 2.5)
+		(layers "F.Cu" "F.Mask")
+		(uuid "2fb7ffdc-a0fa-4a9d-9077-e4d2bc8d300c")
+	)
+	(embedded_fonts no)
+)
