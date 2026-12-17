@@ -1,0 +1,10 @@
+QY,SELLER_V7,RAM,GPIO46=LOW,PSRAM=8388608,UART=115200
+QY,diag=V1,phase=0,cpu=0,lcd_src=2,div=3+3/5,prescale=2,eq=0,word16=1,rmt_src=1,grp_div=1,chan_div=1
+QY,part=0,lcd_us=13333,rmt_start_us=4,rmt_loop_us=6670,rmt_done_us=0,vsync_us=6667/13334/0,lcd_raw=3,rmt_raw=2200,gdma_tail_ticks=1640970
+QY,part=0,eof_ticks,73791,137371,200959,264561,328152,391731,455329,518911,582504,646092,709690,773275,836863,900468,964059,1027647,1091227,1154821,1218414,1282005,1345603,1409182,1472775,1536366,1599966
+QY,prefill_ticks,73922,74020
+QY,refill_ticks,46855,40935,40935,40933,40933,40933,40935,40935,40933,40933,40935,40935,40935,40933,40935,40933,40935,40935,40933,40933,40935,40935,40933,40934,40934
+QY,phases=0,peak_refill_ticks=46855,phase_max_ticks=0,observed_rearm_ticks=0
+QY,diagnostic_complete=0,qualification=NOT_RUN
+QY,elapsed_ms=90,GPIO46=LOW
+QY,internal_test=FAIL,physical_timing=NOT_TESTED
