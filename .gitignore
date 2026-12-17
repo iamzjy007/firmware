@@ -1,0 +1,8 @@
+**/__pycache__/
+*.pyc
+*.kicad_prl
+~*.lck
+*.wbf
+**/original_16MiB.bin
+**/pending.json
+**/verified.json

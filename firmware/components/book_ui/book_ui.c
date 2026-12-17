@@ -375,53 +375,90 @@ static void epd_unpark_after_blufi(void) {
     log_internal_heap("epd unparked");
 }
 
-static void epd_full(enum EpdDrawMode mode) {
-    if (s_epd_parked) {
-        ESP_LOGW(TAG, "skip refresh: epd parked");
-        return;
+#if defined(CONFIG_QIYE_FAST_TOC)
+#include "output_lcd/qy_scan.h"
+#endif
+static bool s_repaint_pending;
+#if defined(CONFIG_QIYE_FAST_TOC)
+static bool qy_fast_toc_allowed(void) {
+    if (s_mode != UI_TOC || s_repaint_pending || s_hl->needs_resync ||
+        epd_validate_waveform(s_hl->waveform, MODE_GL16_FAST, s_temp) != EPD_DRAW_SUCCESS)
+        return false;
+    const EpdWaveform *w = s_hl->waveform;
+    extern int waveform_temp_range_index(const EpdWaveform*, int);
+    int b = waveform_temp_range_index(w, s_temp);
+    if (b < 0) return false;
+    for (unsigned i=0; i<w->num_modes; ++i) {
+        const EpdWaveformMode *m = w->mode_data[i];
+        if (!m || m->type != MODE_GL16_FAST) continue;
+        const EpdWaveformPhases *p = m->range_data[b];
+        uint8_t order[QY_MAX_PHASES];
+        int plane = qy_plan(p->luts, p->phases, order);
+        if (plane < 0) return false;
+        const uint8_t *v = p->luts + plane*64;
+        if ((v[0] >> 6) || (v[63] & 3) || !(v[3] & 3) || !(v[60] >> 6)) return false;
+        return qy_bw_pair(s_hl->front_fb, s_hl->back_fb, (size_t)epd_width()*epd_height()/2);
     }
-    if (dark_effective()) {
-        invert_fb(epd_hl_get_framebuffer(s_hl));
+    return false;
+}
+#endif
+
+static bool submit_display(EpdRect area, enum EpdDrawMode mode, int clear_cycles, bool partial) {
+    if (s_epd_parked) return false;
+#if defined(CONFIG_QIYE_FAST_TOC)
+    if (partial && clear_cycles==0 && mode==MODE_DU && qy_fast_toc_allowed())
+        mode=MODE_GL16_FAST;
+#endif
+    enum EpdDrawError err = epd_validate_waveform(s_hl->waveform, mode, s_temp);
+    if (err == EPD_DRAW_SUCCESS) {
+#if defined(CONFIG_QIYE_TEXT_BW)
+        if (!partial && mode == MODE_DU && (s_mode == UI_READ || s_mode == UI_TOC)) {
+            // Only quantize the actual submitted target, never the committed reference.
+            uint8_t *fb = epd_hl_get_framebuffer(s_hl);
+            const size_t count = (size_t)epd_width() * epd_height() / 2;
+            for (size_t i = 0; i < count; ++i) {
+                uint8_t v = fb[i];
+                fb[i] = ((v & 0x80) ? 0xF0 : 0) | ((v & 8) ? 15 : 0);
+            }
+        }
+#endif
+        if (!s_rail_on) {
+            epd_poweron();
+            s_rail_on = true;
+        }
+        // This V7 board's blocking clear returns after LCD completion. A
+        // timed-out LCD restarts the board instead of returning success.
+        if (clear_cycles > 0 || s_hl->needs_resync) {
+            epd_clear_area_cycles(epd_full_screen(), clear_cycles > 0 ? clear_cycles : 1, 12);
+            epd_hl_confirm_white(s_hl);
+            partial = false;
+        }
+        if (s_repaint_pending) partial = false;
+        err = partial ? epd_hl_update_area(s_hl, mode, s_temp, area)
+                      : epd_hl_update_screen(s_hl, mode, s_temp);
     }
-    if (!s_rail_on) {
-        epd_poweron();
-        s_rail_on = true;
+    s_repaint_pending = err != EPD_DRAW_SUCCESS;
+    if (s_repaint_pending) {
+        ESP_LOGE(TAG, "refresh failed 0x%x, temp=%d, need resync=%d", err, s_temp, s_hl->needs_resync);
     }
-    epd_hl_update_screen(s_hl, mode, s_temp);
-    /*
-     * 全屏菜单刷完立刻关高压。原先 MODE_DU 故意留电会让 PWR_EN 白灯常亮
-     *（退出配网/系统设置后尤其明显）。局刷阅读走 epd_area，不受影响。
-     */
-    epd_poweroff();
-    s_rail_on = false;
-    board_seller_v7_force_poweroff();
+    if (s_rail_on && (s_repaint_pending || !partial || s_mode != UI_READ)) {
+        epd_poweroff();
+        s_rail_on = false;
+        board_seller_v7_force_poweroff();
+    }
+    return !s_repaint_pending;
 }
 
-/** 清残影：只做一轮黑白清屏，再用指定波形恢复当前帧，避免 GC16 条纹波形留下残影。 */
+static void epd_full(enum EpdDrawMode mode) {
+    if (s_epd_parked) return;
+    if (dark_effective()) invert_fb(epd_hl_get_framebuffer(s_hl));
+    submit_display(epd_full_screen(), mode, 0, false);
+}
+
 static void epd_full_clean(enum EpdDrawMode redraw_mode) {
-    if (s_epd_parked) {
-        ESP_LOGW(TAG, "skip clean: epd parked");
-        return;
-    }
-    if (dark_effective()) {
-        invert_fb(epd_hl_get_framebuffer(s_hl));
-    }
-    if (!s_rail_on) {
-        epd_poweron();
-        s_rail_on = true;
-    }
-    /* 一轮黑白闪就够清 DU 残影；默认 epd_clear 是三轮，整次要 5 秒多 */
-    epd_clear_area_cycles(epd_full_screen(), 1, 12);
-    /* 屏幕已全白，让 highlevel 的“上一帧”与之一致，否则差分会漏掉本来就是白的区域 */
-    size_t fb_len = (size_t)(epd_width() / 2) * (size_t)epd_height();
-    memset(s_hl->back_fb, 0xFF, fb_len);
-    ESP_LOGI(
-        TAG, "clean: one black-white cycle, %s redraw",
-        redraw_mode == MODE_GL16 ? "GL16" : "DU"
-    );
-    epd_hl_update_screen(s_hl, redraw_mode, s_temp);
-    epd_poweroff();
-    s_rail_on = false;
+    if (s_epd_parked) return;
+    if (dark_effective()) invert_fb(epd_hl_get_framebuffer(s_hl));
+    submit_display(epd_full_screen(), redraw_mode, 1, false);
 }
 
 static int s_pages_since_full;
@@ -1095,21 +1132,9 @@ static void draw_mark(uint8_t* fb, int y) {
     epd_fill_triangle(8, top, 8, top + ch - 1, 30, top + ch / 2, 0x00, fb);
 }
 
-static void epd_area(EpdRect area) {
-    if (s_epd_parked || area.width < 1 || area.height < 1) {
-        return;
-    }
-    if (!s_rail_on) {
-        epd_poweron();
-        s_rail_on = true;
-    }
-    epd_hl_update_area(s_hl, MODE_DU, s_temp, area);
-    /* 菜单局刷后也关高压；阅读页保留供电以利翻页（翻页结束路径另关） */
-    if (s_mode != UI_READ) {
-        epd_poweroff();
-        s_rail_on = false;
-        board_seller_v7_force_poweroff();
-    }
+static bool epd_area(EpdRect area) {
+    if (s_epd_parked || area.width < 1 || area.height < 1) return false;
+    return submit_display(area, MODE_DU, 0, true);
 }
 
 /* 只改左边箭头。窗口滚动时返回 false，调用方再整页重画。 */
@@ -1145,10 +1170,12 @@ static bool move_arrow(int old_i, int new_i, int count, bool windowed) {
     draw_mark(fb, y1);
     int top = y0 < y1 ? y0 : y1;
     int bot = (y0 > y1 ? y0 : y1) + lh;
-    /* 刷新前帧缓冲会水平镜像，窄裁剪框对不上箭头像素，必须按整行宽度送。 */
+    /* 两处箭头按整行合并提交，镜像坐标由驱动转换。 */
     EpdRect area = {
         .x = 0, .y = top, .width = epd_rotated_display_width(), .height = bot - top
     };
+    // A failed partial update stays pending until the next UI request.
+    // Do not report a layout miss here: callers would immediately power up again.
     epd_area(area);
     return true;
 }
@@ -1629,15 +1656,17 @@ static void draw_read(void) {
         draw_font_banner(fb);
     }
     bool clean = s_force_full;
-    s_force_full = false;
     if (s_cfg.full_every > 0 && ++s_pages_since_full >= s_cfg.full_every) {
         clean = true;
     }
     if (clean) {
-        s_pages_since_full = 0;
         epd_full_clean(MODE_DU);
     } else {
         epd_full(MODE_DU);
+    }
+    if (clean) {
+        s_force_full = s_repaint_pending;
+        if (!s_repaint_pending) s_pages_since_full = 0;
     }
     int64_t t2 = esp_timer_get_time();
     ESP_LOGI(
@@ -2214,8 +2243,14 @@ bool book_ui_init(EpdiyHighlevelState* hl, int temperature) {
     sys_status_init();
     sys_radio_init();
 
+    if (epd_validate_waveform(s_hl->waveform, MODE_DU, s_temp) != EPD_DRAW_SUCCESS) {
+        ESP_LOGE(TAG, "No valid reader waveform at %d C", s_temp);
+        return false;
+    }
     epd_poweron();
     epd_clear_area_cycles(epd_full_screen(), 1, 12);
+    epd_hl_confirm_white(s_hl);
+    s_repaint_pending = false;
     epd_poweroff();
     s_rail_on = false;
     board_seller_v7_force_poweroff();
@@ -3429,6 +3464,8 @@ static bool menu_nudge(int dir) {
             return false;
         }
         int prev = s_toc_sel;
+        // A hold step may be larger than a very short chapter list.
+        dir %= s_chap_count;
         s_toc_sel = (s_toc_sel + dir + s_chap_count) % s_chap_count;
         if (!move_arrow(prev, s_toc_sel, s_chap_count, true)) {
             draw_toc();
@@ -3519,6 +3556,7 @@ static bool menu_nudge_accel(int dir, int key, bool first) {
         return false;
     }
     int steps = hold_accel_steps();
+    if (s_mode == UI_TOC) return menu_nudge(dir * steps);
     bool ok = false;
     for (int i = 0; i < steps; i++) {
         if (menu_nudge(dir)) {
@@ -3968,6 +4006,19 @@ static void fg_lock(void) {
         xSemaphoreTake(s_draw_lock, portMAX_DELAY);
         s_fg_pending = false;
     }
+}
+
+unsigned book_ui_try_toc_run(int key, unsigned (*take_more)(void *), void *arg) {
+    if (!take_more || (key != BTN_DOWN && key != BTN_UP) || !owner_task_ok("toc_run"))
+        return 0;
+    fg_lock();
+    unsigned count = 0;
+    if (s_mode == UI_TOC && s_chap_count > 0 && !s_toc_scanning && !s_epd_parked) {
+        count = 1 + take_more(arg);
+        menu_nudge(key == BTN_DOWN ? (int)count : -(int)count);
+    }
+    if (s_draw_lock) xSemaphoreGive(s_draw_lock);
+    return count;
 }
 
 bool book_ui_on_key(int key) {

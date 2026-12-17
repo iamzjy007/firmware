@@ -118,6 +118,36 @@ static bool dispatch(const reader_command_t* command) {
     }
 }
 
+static bool plain_navigation(const reader_command_t *cmd) {
+    return (cmd->type == READER_CMD_NEXT || cmd->type == READER_CMD_PREV) &&
+           cmd->gesture == READER_GESTURE_PRESS && cmd->request_id == 0 &&
+           cmd->session_generation == 0;
+}
+
+// Only the UI owner consumes the queue. Take a bounded snapshot and never
+// cross a reversal, SELECT/BACK, a long press, or a command with an identity.
+static unsigned drain_adjacent(void *arg) {
+    const reader_command_t *head = arg;
+    unsigned count = 0;
+    unsigned available = uxQueueMessagesWaiting(s_queue);
+    reader_command_t next;
+    while (count < available && xQueuePeek(s_queue, &next, 0) == pdTRUE &&
+           plain_navigation(&next) && next.type == head->type) {
+        if (xQueueReceive(s_queue, &next, 0) != pdTRUE) break;
+        ++count;
+    }
+    return count;
+}
+
+static unsigned dispatch_run(reader_command_t *command) {
+    if (plain_navigation(command) && uxQueueMessagesWaiting(s_queue)) {
+        unsigned n = book_ui_try_toc_run(command_to_button(command->type),drain_adjacent,command);
+        if (n) return n;
+    }
+    dispatch(command);
+    return 1;
+}
+
 void reader_runtime_run(void) {
     if (!s_queue && !reader_runtime_init()) {
         ESP_LOGE(TAG, "owner loop cannot start");
@@ -130,8 +160,8 @@ void reader_runtime_run(void) {
         if (xQueueReceive(s_queue, &command, portMAX_DELAY) != pdTRUE) {
             continue;
         }
-        dispatch(&command);
-        counter_inc(&s_stats.dispatched);
+        unsigned n = dispatch_run(&command);
+        __atomic_fetch_add(&s_stats.dispatched, n, __ATOMIC_RELAXED);
     }
 }
 

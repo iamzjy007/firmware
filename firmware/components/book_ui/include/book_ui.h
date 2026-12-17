@@ -21,6 +21,10 @@ bool book_ui_init(EpdiyHighlevelState* hl, int temperature);
 /** 短按：UP/DOWN/SELECT */
 bool book_ui_on_key(int key);
 
+/** Owner only. The nonblocking callback may drain adjacent same-direction
+ * presses while the TOC is locked. Zero means dispatch normally. */
+unsigned book_ui_try_toc_run(int key, unsigned (*take_more)(void *), void *arg);
+
 /** 长按：菜单里移动箭头；阅读中 UP/DOWN 调字号 */
 bool book_ui_on_long_key(int key);
 

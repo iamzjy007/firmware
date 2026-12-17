@@ -1,3 +1,5 @@
-# 当前工程版本：ED103TC2 V4
+# 当前硬件为 P18D1 工程验证版
 
-最新接口重排源文件：ed103tc2_touch_v4/mainboard/ed103tc2-main-v1.kicad_pcb。CAD检查通过，装配/转接组合未放行；请先读该目录README.md。旧V3与降本版保留，勿混用数据。
+[先读跨机交接](../CODEX_HANDOFF.md) · [P18D1 评审](P18D/文档预览/P18D1/00_先看这里.md) · [归档索引](P18D/README.md)
+
+旧 V4 及更早资料作历史对照。未放行真屏、实电池或整机量产。卖家 V7 无屏联调只使用 tools/seller_v7。

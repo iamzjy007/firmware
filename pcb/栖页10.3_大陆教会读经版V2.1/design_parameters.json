@@ -1,0 +1,103 @@
+{
+  "status": "nominal concept; not tooling release or supplier quotation",
+  "date": "2026-11-13",
+  "currency": "CNY",
+  "market": "mainland China",
+  "body_mm": [
+    202,
+    244,
+    10.5
+  ],
+  "active_area_mm": [
+    157.25,
+    209.66
+  ],
+  "wood_visible_mm": [
+    176,
+    202
+  ],
+  "cost_model": {
+    "screen_scenarios": [
+      100,
+      180,
+      260
+    ],
+    "price_scenarios": [
+      399,
+      499,
+      599
+    ],
+    "other_variable_target": 150,
+    "fixed_cost_assumption": 100000,
+    "sold_units_assumption": 5000,
+    "net_receipt_factor_assumption": 0.9,
+    "wood_increment_target": [
+      15,
+      30
+    ],
+    "balance_table": [
+      [
+        89.10000000000002,
+        9.100000000000023,
+        -70.89999999999998
+      ],
+      [
+        179.10000000000002,
+        99.10000000000002,
+        19.100000000000023
+      ],
+      [
+        269.1,
+        189.10000000000002,
+        109.10000000000002
+      ]
+    ]
+  },
+  "wood_raw_example": {
+    "area_m2": 0.035552,
+    "utilisation_assumption": 0.65,
+    "yuan_per_m2_public_reference": [
+      25,
+      43
+    ],
+    "cost_yuan": [
+      1.3673846153846152,
+      2.3519015384615383
+    ]
+  },
+  "version": "2.1",
+  "revision_date": "2026-12-06",
+  "touch_centers_mm": [
+    [
+      8,
+      30
+    ],
+    [
+      194,
+      30
+    ],
+    [
+      8,
+      214
+    ],
+    [
+      194,
+      214
+    ],
+    [
+      75,
+      234
+    ],
+    [
+      101,
+      234
+    ],
+    [
+      127,
+      234
+    ]
+  ],
+  "ring_centerline_diameter_mm": 4,
+  "ink_stroke_mm": 0.5,
+  "reading_corner_action": "next_page"
+}

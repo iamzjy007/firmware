@@ -1,35 +1,15 @@
 # ED103TC2 自定义波形
 
-拿到卖家/屏厂给的 `.wbf` 文件后，在这里生成 `epdiy_ED103TC2.h`，然后在
-`idf.py menuconfig` → `ED103TC2 10.3-inch display` → `Waveform` 选 `Custom`。
+仅在确认来源、屏批次、授权、温区、帧频和各模式含义后接入。卖家板借用的 ED097TC2 单温区表仅供点亮，不能用于判断全温效果。P18D 的板级电源和温感接口须另做适配。
 
-## 生成步骤
+采用 EPDiy 文档所指的 [vroland/inkwave 改版](https://github.com/vroland/inkwave/blob/master/main.c)。该版 -f 指定输入格式，-o 写出 JSON。不要使用原版的 WRF 输出，或把 IT8951 固件当作 WBF。下列命令只在临时目录中处理已核对的输入，EPDIY 指向库根目录。
 
-1. 编译 [inkwave](https://github.com/fread-ink/inkwave)（Linux/WSL/macOS）：
+~~~sh
+inkwave -f wbf -o panel.json panel.wbf
+python3 "$EPDIY/scripts/waveform_hdrgen.py" --list-modes epdiy_ED103TC2 < panel.json
+python3 "$EPDIY/scripts/waveform_hdrgen.py" epdiy_ED103TC2 < panel.json > epdiy_ED103TC2.h
+~~~
 
-   ```bash
-   git clone https://github.com/fread-ink/inkwave && cd inkwave && make
-   ```
+先核原始 JSON，尤其是负温区的有符号编码、温区端点、模式与相位时间，不要假设不同面板模式号相同。整数温度按上下界匹配，共用端点归后一区间，空洞和越界拒刷。LCD 路径需要实测恒定帧周期，不能假定逐相位可变时长生效。
 
-2. 先看看 wbf 里有哪些模式（确认含 GC16 / GL16 / DU）：
-
-   ```bash
-   ./inkwave -f json ED103TC2.wbf | python3 ../../../../epdiy/scripts/waveform_hdrgen.py --list-modes epdiy_ED103TC2
-   ```
-
-3. 生成头文件（模式 0=INIT, 1=DU, 2=GC16, 5=GL16 已够用；温度范围按需要裁，越窄头文件越小）：
-
-   ```bash
-   ./inkwave -f json ED103TC2.wbf \
-     | python3 ../../../../epdiy/scripts/waveform_hdrgen.py --export-modes 0,1,2,5 --temperature-range 0,50 epdiy_ED103TC2 \
-     > epdiy_ED103TC2.h
-   ```
-
-   `waveform_hdrgen.py` 依赖同目录下的 `modenames.py`，请在 `epdiy/scripts/` 目录里执行或把两者一起复制。
-
-4. 把 `epdiy_ED103TC2.h` 放在本目录，重新 `idf.py build`。
-
-## 说明
-
-- 头文件里定义的对象名必须是 `epdiy_ED103TC2`（`waveform_hdrgen.py` 的位置参数）。
-- 自定义波形一般比借用的 ED097TC2 波形效果更好（灰阶更准、残影更少），但先用借用波形把屏点亮再说。
+把验证合格的头文件放在该目录，选择 ED103TC2_WAVEFORM_CUSTOM 重新构建。VCOM 按每片屏单独校准。当前仓库未提供 ED103TC2 量产波形。

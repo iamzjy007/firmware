@@ -1,0 +1,45 @@
+finalstd
+size = 4196592
+sha256 = 2d31326efddd8d970d1e4a667a1e025cdee850276da1df03201509c3b08f9df5
+D:/CodexTemp/P18D-Wave-1712-842/build/finalstd/src/epdiy/src/output_lcd/lcd_driver.c:327:5: warning: 'gdma_set_transfer_ability' is deprecated: please use gdma_config_transfer instead [-Wdeprecated-declarations]
+epd_bringup.bin binary size 0x4008f0 bytes. Smallest app partition is 0x600000 bytes. 0x1ff710 bytes (33%) free.
+Project build complete. To flash, run:
+#define CONFIG_BOARD_SELLER_V7_FIXED_TEMPERATURE 22
+#define CONFIG_ED103TC2_WAVEFORM_ED097TC2 1
+#define CONFIG_ED103TC2_BUS_SPEED_MHZ 11
+42027368 00000041 T epd_hl_confirm_white
+42024e40 00000019 T epd_validate_waveform
+3c37ecf4 0000000c D epdiy_ED097TC2
+42137ae4 00000044 T waveform_temp_range_index
+
+
+workspace
+size = 4120912
+sha256 = 06263c3f4f6c4b47418bd0dc555429789bcb66a0d469ada874a6835ba564e36e
+D:/CodexTemp/P18D-Wave-1712-842/build/workspace/src/epdiy/src/output_lcd/lcd_driver.c:327:5: warning: 'gdma_set_transfer_ability' is deprecated: please use gdma_config_transfer instead [-Wdeprecated-declarations]
+epd_bringup.bin binary size 0x3ee150 bytes. Smallest app partition is 0x600000 bytes. 0x211eb0 bytes (34%) free.
+Project build complete. To flash, run:
+#define CONFIG_BOARD_SELLER_V7_FIXED_TEMPERATURE 22
+#define CONFIG_ED103TC2_WAVEFORM_ED097TC2 1
+#define CONFIG_ED103TC2_BUS_SPEED_MHZ 11
+420276e8 00000041 T epd_hl_confirm_white
+420251d8 00000019 T epd_validate_waveform
+3c36be84 0000000c D epdiy_ED097TC2
+42127dac 00000044 T waveform_temp_range_index
+
+
+pntrial
+size = 4601648
+sha256 = 306d3d362c7a9c5678a818de01f0ec60584221298e0185cc7a4da3142cb0d303
+D:/CodexTemp/P18D-Wave-1712-842/build/pntrial/src/epdiy/src/output_lcd/lcd_driver.c:327:5: warning: 'gdma_set_transfer_ability' is deprecated: please use gdma_config_transfer instead [-Wdeprecated-declarations]
+epd_bringup.bin binary size 0x463730 bytes. Smallest app partition is 0x600000 bytes. 0x19c8d0 bytes (27%) free.
+Project build complete. To flash, run:
+#define CONFIG_BOARD_SELLER_V7_FIXED_TEMPERATURE 22
+#define CONFIG_ED103TC2_WAVEFORM_CUSTOM 1
+#define CONFIG_ED103TC2_BUS_SPEED_MHZ 11
+42027368 00000041 T epd_hl_confirm_white
+42024e40 00000019 T epd_validate_waveform
+3c177ce8 0000000c D epdiy_ED103TC2
+3c177cf4 00000070 D epdiy_ED103TC2_intervals
+42137ae4 00000044 T waveform_temp_range_index
+

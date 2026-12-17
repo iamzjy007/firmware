@@ -1,0 +1,26 @@
+OFFLINE ONLY: PASS 25
+S3 id and eFuse flags
+flash encryption blocked
+secure boot blocked
+secure download blocked
+wrong PSRAM blocked
+wrong Flash capacity blocked
+real esptool load_ram protocol into 3 mock RAM segments; no Flash writes
+full 16 MiB round trip
+different board blocked
+damaged backup blocked
+bootloader write blocked
+layout mismatch blocked
+stale backup blocked
+wrong confirmation blocked
+esptool write_flash compressed protocol, only expected windows
+pending backup locked
+restore matches initial bytes
+interrupted Flash retains pending record
+interrupted sector repair
+serial case PASS_INTERNAL
+serial case MARGIN_LOW
+serial case FAIL_OR_INCOMPLETE
+serial case GUARD_STOP
+serial case GUARD_STOP
+serial case FAULT

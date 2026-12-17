@@ -6,6 +6,9 @@ idf_component_register(
 )
 
 set(FT_SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../diy-esp32s3-epub-reader/externals/freetype-2.14.1")
+if(NOT EXISTS "${FT_SOURCE_DIR}/CMakeLists.txt")
+    set(FT_SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../../diy-esp32s3-epub-reader/externals/freetype-2.14.1")
+endif()
 set(FT_DISABLE_ZLIB TRUE CACHE BOOL "" FORCE)
 set(FT_DISABLE_BZIP2 TRUE CACHE BOOL "" FORCE)
 set(FT_DISABLE_PNG TRUE CACHE BOOL "" FORCE)

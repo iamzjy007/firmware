@@ -8,6 +8,12 @@ menu "Firmware application mode"
 
         config APP_MODE_BUTTON_SCAN
             bool "IO19 ADC 3-button scan + serial log"
+        config APP_MODE_SCAN_DRY
+            bool "P18D1 S3 LCD/GDMA/RMT 1404-row dry run (no panel pins)"
+            depends on IDF_TARGET_ESP32S3
+            help
+                仅在独立 N16R8 测试板运行。不初始化屏接口、屏电源、I2C、充电或读经功能。
+                不用于卖家整机、P18D 产品或任何带电屏幕。
         config APP_MODE_EPD_BRINGUP
             bool "ED103TC2 e-paper bring-up stages"
     endchoice

@@ -1,0 +1,10 @@
+Tables: 112 bytes: 409664 2-bit entries: 1638656
+All modes 3/4/5 identical after unpacking: True
+Mode 0 at 22 C. Frames: 111 active targets: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 active sources: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+Mode 1 at 22 C. Frames: 25 active targets: 0 15 active sources: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+Mode 2 at 22 C. Frames: 46 active targets: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 active sources: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+Mode 3 at 22 C. Frames: 46 active targets: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 active sources: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+Mode 4 at 22 C. Frames: 46 active targets: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 active sources: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+Mode 5 at 22 C. Frames: 46 active targets: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 active sources: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+Mode 6 at 22 C. Frames: 12 active targets: 0 15 active sources: 0 15
+Mode 7 at 22 C. Frames: 29 active targets: 0 5 10 15 active sources: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15

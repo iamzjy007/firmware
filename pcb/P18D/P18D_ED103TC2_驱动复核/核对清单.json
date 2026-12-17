@@ -1,0 +1,27 @@
+{
+  "archive_sha512": "645df0df980a2595f6d7afc2a2477c1754a8e23f10a35f656c03410ad2e0e932d1501e648fcf8f1b22cf0c1e7b24b9a3eab3304780622701e343b89580ee1a54",
+  "partition_sha256": "530aacf7b20e9ec36a49b08373b64ab189a77848f065d8ab9a5ed7b06186f52e",
+  "effective_wbf_sha256": "f3fbf9d66e937f2e0a254b178310d8cefa0b2632d465acc5ebbf8da2034d6341",
+  "file": "320_R373_AF5111_ED103TC2U2_VB3300-KCD_TC.wbf",
+  "size": 288848,
+  "crc32": "37754cbe",
+  "gitlab_commit": "6676e4cabf5f68062da86ef528ac033507f02529",
+  "modified_files": {
+    "epdiy/src/epd_highlevel.h": "cd1241672d1765c0fb32a0bd1f0959a53b681c7b94172c045241bb8dde552275",
+    "epdiy/src/epdiy.h": "fc35a9ea7b227f1ce6b4d5f38ddc8489d77d952ab7559a40b28a12dc888dee37",
+    "epdiy/src/highlevel.c": "055f6861b363cf81318317f1e4bff98a5e97ed7c9122a3627b290e14fa1475a4",
+    "epdiy/src/render.c": "8e6d66010df7c25883d17a40e65b70c9d9f0f6ec8d63149259e204e60664cd47",
+    "epdiy/src/waveforms/epdiy_ED047TC2.h": "b9c106b9481e49367cb839692af698c7a840078333ec0153873136b5ea2463dc",
+    "firmware/firmware/CMakeLists.txt": "55b7324cdd09e1c945473450e6b9cacf0d2276346eb8c1fef8c13c091fdcf6e0",
+    "firmware/firmware/components/book_ui/book_ui.c": "fafc7774396b3c7781dbaa9a4f1c2b6e45d618273cb71dff10665339ae624af2",
+    "firmware/firmware/components/display_ed103tc2/waveforms/README.md": "510fd66dd30957a2c1bfc5242a092699a64517169b9f31bf4ce7d65c4a073c49",
+    "firmware/firmware/components/font_render/CMakeLists.txt": "ab10df28f7a2105b939e16dd6d2da88b6c29fbbe1552acc0a84a4a91b8108175",
+    "workspace/stability-work/epdiy/src/epd_highlevel.h": "cd1241672d1765c0fb32a0bd1f0959a53b681c7b94172c045241bb8dde552275",
+    "workspace/stability-work/epdiy/src/epdiy.h": "fc35a9ea7b227f1ce6b4d5f38ddc8489d77d952ab7559a40b28a12dc888dee37",
+    "workspace/stability-work/epdiy/src/highlevel.c": "055f6861b363cf81318317f1e4bff98a5e97ed7c9122a3627b290e14fa1475a4",
+    "workspace/stability-work/epdiy/src/render.c": "8e6d66010df7c25883d17a40e65b70c9d9f0f6ec8d63149259e204e60664cd47",
+    "workspace/stability-work/epdiy/src/waveforms/epdiy_ED047TC2.h": "b9c106b9481e49367cb839692af698c7a840078333ec0153873136b5ea2463dc",
+    "workspace/stability-work/firmware/components/book_ui/book_ui.c": "90364b18cf5860ad74a6304a61226fc993b743f8f9fb023d16cbf8ec177bc15d",
+    "workspace/stability-work/firmware/components/display_ed103tc2/waveforms/README.md": "510fd66dd30957a2c1bfc5242a092699a64517169b9f31bf4ce7d65c4a073c49"
+  }
+}

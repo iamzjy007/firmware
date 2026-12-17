@@ -21,6 +21,30 @@ menu "ED103TC2 10.3-inch display (display_ed103tc2)"
             bool "Custom: waveforms/epdiy_ED103TC2.h (generated from vendor .wbf)"
     endchoice
 
+    config QIYE_BINARY_PLANES
+        bool "Reuse verified binary transition planes at the configured V7 clock"
+        depends on IDF_TARGET_ESP32S3
+        default y
+        help
+            只有全黑白端点和逐相位查表检查都通过才复用。低内存、灰阶或不匹配时沿用旧队列。
+            不提高时钟，不删除空相位，不改变屏电源策略。
+
+    config QIYE_TEXT_BW
+        bool "Threshold text pages before DU and commit the actual binary target"
+        depends on QIYE_BINARY_PLANES
+        default y if ED103TC2_WAVEFORM_CUSTOM
+        default n
+        help
+            只对阅读正文和目录的 DU 整页更新执行二值化。灰阶插图需另走灰度模式。
+            在旧开发板默认保留原字形。切换前须确认字重和实际波形。
+
+    config QIYE_FAST_TOC
+        bool "Allow verified waveform ID 6 for binary TOC cursor moves"
+        depends on QIYE_TEXT_BW && ED103TC2_WAVEFORM_CUSTOM
+        default n
+        help
+            仅限已核准模式号、温区、时序和画质的屏。整页或恢复不使用该模式。
+
     config ED103TC2_BUS_SPEED_MHZ
         int "Pixel bus speed (MHz)"
         range 5 25

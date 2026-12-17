@@ -1,0 +1,62 @@
+ram   SHA256 47f6caac75ab772fb5d7d60d4197fe03b68777e5e401924a4e66a6753459f075
+D:/CodexTemp/P18D1-seller-200603/build/ram/src/epdiy/src/output_lcd/lcd_driver.c:327:5: warning: 'gdma_set_transfer_ability' is deprecated: please use gdma_config_transfer instead [-Wdeprecated-declarations]
+Project build complete. To flash, run:
+#define CONFIG_APP_BUILD_TYPE_RAM 1
+#define CONFIG_APP_MODE_SCAN_DRY 1
+#define CONFIG_SPIRAM_MODE_OCT 1
+#define CONFIG_SPIRAM_SPEED 80
+#define CONFIG_SPIRAM_BOOT_INIT 1
+#define CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ 240
+#define CONFIG_ESP32S3_DATA_CACHE_LINE_SIZE 64
+#define CONFIG_ESP_CONSOLE_UART_BAUDRATE 115200
+#define CONFIG_BOARD_SELLER_V7_PWR_EN_GPIO 46
+#define CONFIG_CONSOLE_UART_BAUDRATE CONFIG_ESP_CONSOLE_UART_BAUDRATE
+403892dc 000000f0 T app_main
+40388c24 00000013 T esp_psram_get_size
+40378138 0000000b T esp_psram_is_initialized
+4038ad7c 000000b3 T gpio_set_level
+40389aa8 0000055d T qy_dry_run
+403782fc 000000ba t qy_on_eof
+esptool.py v4.12.0
+File size: 226192 (bytes)
+Image version: 1
+Entry point: 40376570
+3 segments
+
+Segment 1: len 0x0e7d0 load 0x3fcaca00 file_offs 0x00000018 [BYTE_ACCESSIBLE,MEM_INTERNAL,DRAM]
+Segment 2: len 0x001f0 load 0x3fcbbd70 file_offs 0x0000e7f0 [BYTE_ACCESSIBLE,MEM_INTERNAL,DRAM]
+Segment 3: len 0x28978 load 0x40374000 file_offs 0x0000e9e8 [MEM_INTERNAL,IRAM]
+Checksum: 1a (valid)
+Validation Hash: a6153ffe4d61f045c3806b0b94a7810cd12a7e8c0f763b73a990186bfabdff13 (valid)
+
+flash   SHA256 df658dc8e352a8fe5fa0ddbc5e98af28eb5a0b2f3352775f6886f62436f9bca3
+D:/CodexTemp/P18D1-seller-200603/build/flash/src/epdiy/src/output_lcd/lcd_driver.c:327:5: warning: 'gdma_set_transfer_ability' is deprecated: please use gdma_config_transfer instead [-Wdeprecated-declarations]
+Project build complete. To flash, run:
+#define CONFIG_APP_MODE_SCAN_DRY 1
+#define CONFIG_SPIRAM_MODE_OCT 1
+#define CONFIG_SPIRAM_SPEED 80
+#define CONFIG_SPIRAM_BOOT_INIT 1
+#define CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ 240
+#define CONFIG_ESP32S3_DATA_CACHE_LINE_SIZE 64
+#define CONFIG_ESP_CONSOLE_UART_BAUDRATE 115200
+#define CONFIG_BOARD_SELLER_V7_PWR_EN_GPIO 46
+#define CONFIG_CONSOLE_UART_BAUDRATE CONFIG_ESP_CONSOLE_UART_BAUDRATE
+420092c4 00000104 T app_main
+42009264 00000017 T esp_psram_get_size
+403771dc 0000000b T esp_psram_is_initialized
+4200ac60 000000b7 T gpio_set_level
+42009ad8 00000589 T qy_dry_run
+403773a0 000000ba t qy_on_eof
+esptool.py v4.12.0
+File size: 226384 (bytes)
+Image version: 1
+Entry point: 40375540
+5 segments
+
+Segment 1: len 0x0b458 load 0x3c020020 file_offs 0x00000018 [DROM]
+Segment 2: len 0x034b8 load 0x3fc93800 file_offs 0x0000b478 [BYTE_ACCESSIBLE,MEM_INTERNAL,DRAM]
+Segment 3: len 0x016d8 load 0x40374000 file_offs 0x0000e938 [MEM_INTERNAL,IRAM]
+Segment 4: len 0x19354 load 0x42000020 file_offs 0x00010018 [IROM]
+Segment 5: len 0x0e0a8 load 0x403756d8 file_offs 0x00029374 [MEM_INTERNAL,IRAM]
+Checksum: 4b (valid)
+Validation Hash: 732f3b6ab9dea9f8dbcc3a9b9e3de479360322a16fd62a35bbcd430f59eed4f7 (valid)
