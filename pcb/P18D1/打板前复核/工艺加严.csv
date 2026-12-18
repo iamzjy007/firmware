@@ -1,0 +1,4 @@
+﻿假设,报告数量非全集,独立计数
+孔环0.15,Counter({'annular_width': 199}),860
+线宽与间距0.18,"Counter({'clearance': 499, 'track_width': 199})",2922
+阻焊到铜0.10,Counter(),

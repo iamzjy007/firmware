@@ -1,0 +1,10 @@
+count 648
+series, worst rise and unclamped excess 15 4.3245 0.6114
+D12 max matched delta ns -0.0147
+XSTL max matched delta ns 0.18
+series, worst rise and unclamped excess 22 5.0246 0.3466
+D12 max matched delta ns -0.0177
+XSTL max matched delta ns 0.15
+series, worst rise and unclamped excess 33 6.1317 0.0762
+D12 max matched delta ns -0.02
+XSTL max matched delta ns 0.1398

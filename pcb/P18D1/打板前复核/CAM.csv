@@ -1,0 +1,14 @@
+﻿layer,objects,slots,warnings
+P18D-B_Cu.gbl,3256,,[]
+P18D-B_Mask.gbs,447,,[]
+P18D-B_Paste.gbp,406,,[]
+P18D-B_Silkscreen.gbo,1991,,[]
+P18D-Edge_Cuts.gm1,37,,[]
+P18D-F_Cu.gtl,4700,,[]
+P18D-F_Mask.gts,1119,,[]
+P18D-F_Paste.gtp,1084,,[]
+P18D-F_Silkscreen.gto,3394,,[]
+P18D-In1_Cu.g1,1055,,[]
+P18D-In2_Cu.g2,1302,,[]
+P18D-NPTH.drl,10,0,"['split\\P18D-NPTH.drl:18 ""G90"": G90 header statement found after end of header']"
+P18D-PTH.drl,1054,4,"['split\\P18D-PTH.drl:22 ""G90"": G90 header statement found after end of header']"

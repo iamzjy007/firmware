@@ -1,0 +1,9 @@
+﻿版本,位号,物料,封装,工序
+E,TH800,NCP18XH103F03RB,Connector_Wire:SolderWire-0.127sqmm_1x02_P3.7mm_D0.48mm_OD1mm,10k 1% 贴在外接绝缘温感头，非电池温感。主板 Ø0.7 两孔手焊软线
+A,TH800,NCP18XH103F03RB,Connector_Wire:SolderWire-0.127sqmm_1x02_P3.7mm_D0.48mm_OD1mm,10k 1% 贴在外接绝缘温感头，非电池温感。主板 Ø0.7 两孔手焊软线
+S,C827,EEU-FR0J332L,ED103:P18_HOLD_10x25,6.3V 3300µF ±20% 10×25 脚距5mm 正极朝TP825，卧装；必须验证有效容量和漏电
+S,C890,EEU-FR1V471,P16V:RADIAL_FR_10x16,470 µF 35 V，Ø10×16，脚距 5，1 正接 GND，负接 GL_STORE，卧装
+S,TH800,NCP18XH103F03RB,Connector_Wire:SolderWire-0.127sqmm_1x02_P3.7mm_D0.48mm_OD1mm,10k 1% 贴在外接绝缘温感头，非电池温感。主板 Ø0.7 两孔手焊软线
+V,C827,EEU-FR0J332L,ED103:P18_HOLD_10x25,6.3V 3300µF ±20% 10×25 脚距5mm 正极朝TP825，卧装；必须验证有效容量和漏电
+V,C890,EEU-FR1V471,P16V:RADIAL_FR_10x16,470 µF 35 V，Ø10×16，脚距 5，1 正接 GND，负接 GL_STORE，卧装
+V,TH800,NCP18XH103F03RB,Connector_Wire:SolderWire-0.127sqmm_1x02_P3.7mm_D0.48mm_OD1mm,10k 1% 贴在外接绝缘温感头，非电池温感。主板 Ø0.7 两孔手焊软线

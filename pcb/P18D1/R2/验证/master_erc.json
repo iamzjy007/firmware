@@ -1,0 +1,79 @@
+{
+    "$schema": "https://schemas.kicad.org/erc.v1.json",
+    "coordinate_units": "mm",
+    "date": "2026-12-18T11:17:03+0800",
+    "kicad_version": "9.0.7",
+    "sheets": [
+        {
+            "path": "/",
+            "uuid_path": "/9b3d6f17-c47e-5da6-ba1c-e3904ed9b941",
+            "violations": []
+        },
+        {
+            "path": "/01_keys/",
+            "uuid_path": "/9b3d6f17-c47e-5da6-ba1c-e3904ed9b941/cbb05625-2563-563f-a8e4-b0f1e9e87bed",
+            "violations": []
+        },
+        {
+            "path": "/02_charge/",
+            "uuid_path": "/9b3d6f17-c47e-5da6-ba1c-e3904ed9b941/e4ea6a48-d46d-509a-b2f3-d45fc70f0ae4",
+            "violations": []
+        },
+        {
+            "path": "/03_interlocks/",
+            "uuid_path": "/9b3d6f17-c47e-5da6-ba1c-e3904ed9b941/143e4f1d-b7e4-5032-a7f3-6952cc34b404",
+            "violations": []
+        },
+        {
+            "path": "/04_dock/",
+            "uuid_path": "/9b3d6f17-c47e-5da6-ba1c-e3904ed9b941/4dd9e85c-41c7-5d39-a709-4ccd67fc9f88",
+            "violations": []
+        },
+        {
+            "path": "/05_system/",
+            "uuid_path": "/9b3d6f17-c47e-5da6-ba1c-e3904ed9b941/3b319a37-7ed8-5085-8201-07dc1602bda9",
+            "violations": []
+        },
+        {
+            "path": "/06_io/",
+            "uuid_path": "/9b3d6f17-c47e-5da6-ba1c-e3904ed9b941/a4a28e1f-e898-52e6-b660-7e6d5492594d",
+            "violations": []
+        },
+        {
+            "path": "/07_panel/",
+            "uuid_path": "/9b3d6f17-c47e-5da6-ba1c-e3904ed9b941/7a15ed3e-813b-5ae7-80a8-8f4bd57c5a6d",
+            "violations": []
+        },
+        {
+            "path": "/08_pmic/",
+            "uuid_path": "/9b3d6f17-c47e-5da6-ba1c-e3904ed9b941/7ceb0c9c-25d7-5d23-a3d5-db39b0f229e6",
+            "violations": []
+        },
+        {
+            "path": "/09_reserve/",
+            "uuid_path": "/9b3d6f17-c47e-5da6-ba1c-e3904ed9b941/7172b036-2783-51c2-ab39-c61ae0fa7577",
+            "violations": []
+        },
+        {
+            "path": "/10_seq/",
+            "uuid_path": "/9b3d6f17-c47e-5da6-ba1c-e3904ed9b941/26cfba99-649a-5120-825b-acb08e55a56a",
+            "violations": []
+        },
+        {
+            "path": "/11_transfer/",
+            "uuid_path": "/9b3d6f17-c47e-5da6-ba1c-e3904ed9b941/f1603000-7a54-5fc9-8662-d033563fa6bb",
+            "violations": []
+        },
+        {
+            "path": "/12_sense/",
+            "uuid_path": "/9b3d6f17-c47e-5da6-ba1c-e3904ed9b941/053e354a-f0ed-543f-81bf-f3cc1acdfaef",
+            "violations": []
+        },
+        {
+            "path": "/13_audio/",
+            "uuid_path": "/9b3d6f17-c47e-5da6-ba1c-e3904ed9b941/8a6b42fc-7bc2-56ed-ae4f-66268038b44f",
+            "violations": []
+        }
+    ],
+    "source": "P18D.kicad_sch"
+}
